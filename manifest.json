@@ -1,0 +1,331 @@
+{
+  "$schema": "https://raw.githubusercontent.com/t8y2/dbx/main/plugins/manifest.schema.json",
+  "manifest_version": 1,
+  "id": "com.dbxsync.datasync",
+  "name": "DBX Data Sync",
+  "version": "0.1.0",
+  "publisher": "dbxsync",
+  "description": "Compare table data between two databases and synchronize the differences, like Navicat Data Synchronization.",
+  "icon": "assets/plugin.svg",
+  "source": "https://github.com/li-dezhen/dbx-data-sync",
+  "homepage": "https://github.com/li-dezhen/dbx-data-sync",
+  "permissions": [
+    "host.workbench",
+    "host.events",
+    "host.storage"
+  ],
+  "engines": {
+    "dbx": ">=0.5.68",
+    "host_api": "1"
+  },
+  "entrypoints": {
+    "backend": {
+      "executable": "bin/dbx-plugin-dbx-data-sync"
+    },
+    "ui": {
+      "root": "ui",
+      "entry": "ui/index.html"
+    }
+  },
+  "contributions": [
+    {
+      "type": "connection-provider",
+      "id": "com.dbxsync.datasync.connection.mysql",
+      "label": "MySQL / MariaDB",
+      "icon": "assets/mysql.svg",
+      "database_type": "datasync-mysql",
+      "description": "MySQL or MariaDB connection used as a data sync source or target.",
+      "fields": [
+        {
+          "key": "display_name",
+          "label": "Connection name",
+          "type": "text",
+          "default": "MySQL",
+          "binding": "name",
+          "required": true
+        },
+        {
+          "key": "host",
+          "label": "Host",
+          "type": "text",
+          "default": "127.0.0.1",
+          "binding": "host",
+          "required": true
+        },
+        {
+          "key": "port",
+          "label": "Port",
+          "type": "number",
+          "default": 3306,
+          "binding": "port",
+          "required": true
+        },
+        {
+          "key": "username",
+          "label": "Username",
+          "type": "text",
+          "default": "root",
+          "binding": "username",
+          "required": true
+        },
+        {
+          "key": "password",
+          "label": "Password",
+          "type": "password",
+          "binding": "password",
+          "required": false
+        },
+        {
+          "key": "database",
+          "label": "Default database (optional)",
+          "type": "text",
+          "binding": "database",
+          "required": false,
+          "placeholder": "Leave empty to pick a database in the workbench"
+        },
+        {
+          "key": "ssl_mode",
+          "label": "SSL mode",
+          "type": "select",
+          "binding": "config",
+          "default": "prefer",
+          "options": [
+            {
+              "label": "Disable",
+              "value": "disable"
+            },
+            {
+              "label": "Prefer",
+              "value": "prefer"
+            },
+            {
+              "label": "Require",
+              "value": "require"
+            }
+          ]
+        }
+      ],
+      "workbench": "com.dbxsync.datasync.workbench",
+      "capabilities": [
+        "test",
+        "connect",
+        "disconnect"
+      ]
+    },
+    {
+      "type": "connection-provider",
+      "id": "com.dbxsync.datasync.connection.postgres",
+      "label": "PostgreSQL",
+      "icon": "assets/postgres.svg",
+      "database_type": "datasync-postgres",
+      "description": "PostgreSQL connection used as a data sync source or target.",
+      "fields": [
+        {
+          "key": "display_name",
+          "label": "Connection name",
+          "type": "text",
+          "default": "PostgreSQL",
+          "binding": "name",
+          "required": true
+        },
+        {
+          "key": "host",
+          "label": "Host",
+          "type": "text",
+          "default": "127.0.0.1",
+          "binding": "host",
+          "required": true
+        },
+        {
+          "key": "port",
+          "label": "Port",
+          "type": "number",
+          "default": 5432,
+          "binding": "port",
+          "required": true
+        },
+        {
+          "key": "username",
+          "label": "Username",
+          "type": "text",
+          "default": "postgres",
+          "binding": "username",
+          "required": true
+        },
+        {
+          "key": "password",
+          "label": "Password",
+          "type": "password",
+          "binding": "password",
+          "required": false
+        },
+        {
+          "key": "database",
+          "label": "Database",
+          "type": "text",
+          "default": "postgres",
+          "binding": "database",
+          "required": true
+        },
+        {
+          "key": "ssl_mode",
+          "label": "SSL mode",
+          "type": "select",
+          "binding": "config",
+          "default": "prefer",
+          "options": [
+            {
+              "label": "Disable",
+              "value": "disable"
+            },
+            {
+              "label": "Prefer",
+              "value": "prefer"
+            },
+            {
+              "label": "Require",
+              "value": "require"
+            }
+          ]
+        }
+      ],
+      "workbench": "com.dbxsync.datasync.workbench",
+      "capabilities": [
+        "test",
+        "connect",
+        "disconnect"
+      ]
+    },
+    {
+      "type": "connection-provider",
+      "id": "com.dbxsync.datasync.connection.sqlite",
+      "label": "SQLite",
+      "icon": "assets/sqlite.svg",
+      "database_type": "datasync-sqlite",
+      "description": "SQLite database file used as a data sync source or target.",
+      "fields": [
+        {
+          "key": "display_name",
+          "label": "Connection name",
+          "type": "text",
+          "default": "SQLite",
+          "binding": "name",
+          "required": true
+        },
+        {
+          "key": "file",
+          "label": "Database file",
+          "type": "text",
+          "binding": "database",
+          "required": true,
+          "placeholder": "C:\\data\\app.db or /home/me/app.db",
+          "description": "Absolute path of the SQLite database file on the machine running DBX."
+        }
+      ],
+      "workbench": "com.dbxsync.datasync.workbench",
+      "capabilities": [
+        "test",
+        "connect",
+        "disconnect"
+      ]
+    },
+    {
+      "type": "workbench",
+      "id": "com.dbxsync.datasync.workbench",
+      "label": "Data Sync",
+      "description": "Compare table data between two connections and synchronize inserts, updates and deletes.",
+      "icon": "assets/plugin.svg"
+    }
+  ],
+  "localizations": {
+    "zh-CN": {
+      "name": "DBX 数据同步",
+      "description": "对比两个数据库之间的表数据并同步差异，类似 Navicat 的数据同步功能。",
+      "contributions": {
+        "com.dbxsync.datasync.connection.mysql": {
+          "label": "MySQL / MariaDB",
+          "description": "用作数据同步源或目标的 MySQL / MariaDB 连接。",
+          "fields": {
+            "display_name": {
+              "label": "连接名称"
+            },
+            "host": {
+              "label": "主机"
+            },
+            "port": {
+              "label": "端口"
+            },
+            "username": {
+              "label": "用户名"
+            },
+            "password": {
+              "label": "密码"
+            },
+            "database": {
+              "label": "默认数据库（可选）",
+              "placeholder": "留空可在工作台中选择数据库"
+            },
+            "ssl_mode": {
+              "label": "SSL 模式",
+              "options": {
+                "disable": "禁用",
+                "prefer": "优先",
+                "require": "必须"
+              }
+            }
+          }
+        },
+        "com.dbxsync.datasync.connection.postgres": {
+          "label": "PostgreSQL",
+          "description": "用作数据同步源或目标的 PostgreSQL 连接。",
+          "fields": {
+            "display_name": {
+              "label": "连接名称"
+            },
+            "host": {
+              "label": "主机"
+            },
+            "port": {
+              "label": "端口"
+            },
+            "username": {
+              "label": "用户名"
+            },
+            "password": {
+              "label": "密码"
+            },
+            "database": {
+              "label": "数据库"
+            },
+            "ssl_mode": {
+              "label": "SSL 模式",
+              "options": {
+                "disable": "禁用",
+                "prefer": "优先",
+                "require": "必须"
+              }
+            }
+          }
+        },
+        "com.dbxsync.datasync.connection.sqlite": {
+          "label": "SQLite",
+          "description": "用作数据同步源或目标的 SQLite 数据库文件。",
+          "fields": {
+            "display_name": {
+              "label": "连接名称"
+            },
+            "file": {
+              "label": "数据库文件",
+              "placeholder": "C:\\data\\app.db 或 /home/me/app.db",
+              "description": "运行 DBX 的机器上的 SQLite 数据库文件绝对路径。"
+            }
+          }
+        },
+        "com.dbxsync.datasync.workbench": {
+          "label": "数据同步",
+          "description": "对比两个连接之间的表数据，并同步新增、修改与删除。"
+        }
+      }
+    }
+  }
+}

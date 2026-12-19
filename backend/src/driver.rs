@@ -1,0 +1,1070 @@
+//! Database drivers: connection lifecycle, metadata inspection, row fetching and
+//! transactional statement execution for MySQL, PostgreSQL and SQLite.
+
+use std::sync::Mutex;
+use std::time::Duration;
+
+use serde_json::{json, Value as Json};
+
+use mysql::prelude::Queryable;
+
+use crate::dialect::Dialect;
+use crate::value::canon_date;
+
+// Re-exported for handlers.
+pub use crate::value::Cell;
+
+#[derive(Debug, Clone)]
+pub struct ColumnMeta {
+    pub name: String,
+    /// Normalized type name: MySQL DATA_TYPE, PostgreSQL udt_name or SQLite declared type.
+    pub data_type: String,
+    pub nullable: bool,
+    pub primary_key: bool,
+    pub auto_increment: bool,
+    pub default_value: Option<String>,
+    pub unsigned: bool,
+}
+
+impl ColumnMeta {
+    pub fn to_json(&self) -> Json {
+        json!({
+            "name": self.name,
+            "dataType": self.data_type,
+            "nullable": self.nullable,
+            "primaryKey": self.primary_key,
+            "autoIncrement": self.auto_increment,
+            "defaultValue": self.default_value,
+        })
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct TableMeta {
+    pub columns: Vec<ColumnMeta>,
+    pub primary_key: Vec<String>,
+}
+
+impl TableMeta {
+    pub fn to_json(&self) -> Json {
+        json!({
+            "columns": self.columns.iter().map(|column| column.to_json()).collect::<Vec<_>>(),
+            "primaryKey": self.primary_key,
+        })
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct TableItem {
+    pub name: String,
+    pub kind: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct Namespaces {
+    pub kind: &'static str,
+    pub items: Vec<String>,
+    pub default: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct ConnSpec {
+    pub id: String,
+    pub name: String,
+    pub dialect: Dialect,
+    pub host: String,
+    pub port: u16,
+    pub username: String,
+    pub password: String,
+    pub database: String,
+    pub ssl_mode: String,
+}
+
+pub enum Backend {
+    MySql(mysql::Pool),
+    Postgres(Mutex<postgres::Client>),
+    Sqlite(Mutex<rusqlite::Connection>),
+}
+
+pub struct Session {
+    pub id: String,
+    pub name: String,
+    pub dialect: Dialect,
+    pub database: String,
+    pub host: String,
+    pub port: u16,
+    pub backend: Backend,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct ExecOutcome {
+    pub executed: usize,
+    pub failed: usize,
+    pub rolled_back: bool,
+    pub errors: Vec<StmtError>,
+}
+
+#[derive(Debug, Clone)]
+pub struct StmtError {
+    pub index: usize,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Class {
+    Int,
+    Float,
+    Decimal,
+    Bool,
+    Text,
+    Bytes,
+    Date,
+    Other,
+}
+
+fn class_of(dialect: Dialect, data_type: &str, unsigned: bool) -> Class {
+    let dt = data_type.to_ascii_lowercase();
+    match dialect {
+        Dialect::MySql => match dt.as_str() {
+            "tinyint" | "smallint" | "mediumint" | "int" | "integer" | "bigint" | "year" => Class::Int,
+            "decimal" | "numeric" => Class::Decimal,
+            "float" | "double" | "real" => Class::Float,
+            "date" | "datetime" | "timestamp" | "time" => Class::Date,
+            "binary" | "varbinary" | "blob" | "tinyblob" | "mediumblob" | "longblob" | "bit" | "geometry"
+            | "point" | "linestring" | "polygon" => Class::Bytes,
+            _ => {
+                if unsigned {
+                    Class::Int
+                } else {
+                    Class::Text
+                }
+            }
+        },
+        Dialect::Postgres => match dt.as_str() {
+            "int2" | "int4" | "int8" | "oid" => Class::Int,
+            "float4" | "float8" => Class::Float,
+            "numeric" | "money" => Class::Decimal,
+            "bool" => Class::Bool,
+            "bytea" => Class::Bytes,
+            "date" | "time" | "timetz" | "timestamp" | "timestamptz" => Class::Date,
+            "text" | "varchar" | "bpchar" | "name" | "char" => Class::Text,
+            _ => Class::Other,
+        },
+        Dialect::Sqlite => match dt.as_str() {
+            "integer" | "int" | "bigint" | "smallint" | "tinyint" => Class::Int,
+            "real" | "double" | "float" => Class::Float,
+            "numeric" | "decimal" => Class::Decimal,
+            "blob" => Class::Bytes,
+            _ => Class::Text,
+        },
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Connection creation
+// ---------------------------------------------------------------------------
+
+fn mysql_opts(spec: &ConnSpec, tls: bool) -> mysql::OptsBuilder {
+    let mut builder = mysql::OptsBuilder::new()
+        .ip_or_hostname(Some(spec.host.clone()))
+        .tcp_port(spec.port)
+        .user(Some(spec.username.clone()))
+        .pass(Some(spec.password.clone()))
+        .prefer_socket(false)
+        .tcp_connect_timeout(Some(Duration::from_secs(10)));
+    if !spec.database.is_empty() {
+        builder = builder.db_name(Some(spec.database.clone()));
+    }
+    if tls {
+        // Mirrors MySQL's PREFERRED/REQUIRED semantics: the channel is encrypted but the
+        // server certificate is not verified (VERIFY_CA / VERIFY_IDENTITY are not offered yet).
+        let ssl = mysql::SslOpts::default()
+            .with_danger_skip_domain_validation(true)
+            .with_danger_accept_invalid_certs(true);
+        builder = builder.ssl_opts(Some(ssl));
+    }
+    builder
+}
+
+fn mysql_err(error: mysql::Error) -> String {
+    format!("MySQL error: {error}")
+}
+
+fn connect_mysql(spec: &ConnSpec) -> Result<mysql::Pool, String> {
+    let attempts: Vec<bool> = match spec.ssl_mode.as_str() {
+        "disable" => vec![false],
+        "require" => vec![true],
+        _ => vec![true, false],
+    };
+    let mut last_error = String::from("MySQL connection failed");
+    for tls in attempts {
+        let pool = match mysql::Pool::new(mysql_opts(spec, tls)) {
+            Ok(pool) => pool,
+            Err(error) => {
+                last_error = mysql_err(error);
+                continue;
+            }
+        };
+        match pool.get_conn() {
+            Ok(_) => return Ok(pool),
+            Err(error) => last_error = mysql_err(error),
+        }
+    }
+    Err(last_error)
+}
+
+fn connect_postgres(spec: &ConnSpec) -> Result<postgres::Client, String> {
+    let mut config = postgres::Config::new();
+    config
+        .host(&spec.host)
+        .port(spec.port)
+        .user(&spec.username)
+        .password(&spec.password)
+        .dbname(&spec.database)
+        .application_name("dbx-datasync")
+        .connect_timeout(Duration::from_secs(10));
+    let result = match spec.ssl_mode.as_str() {
+        "disable" => {
+            config.ssl_mode(postgres::config::SslMode::Disable);
+            config.connect(postgres::NoTls)
+        }
+        mode => {
+            config.ssl_mode(if mode == "require" {
+                postgres::config::SslMode::Require
+            } else {
+                postgres::config::SslMode::Prefer
+            });
+            // Same trade-off as MySQL: encrypted transport without certificate verification.
+            let connector = native_tls::TlsConnector::builder()
+                .danger_accept_invalid_certs(true)
+                .danger_accept_invalid_hostnames(true)
+                .build()
+                .map_err(|error| format!("TLS init failed: {error}"))?;
+            config.connect(postgres_native_tls::MakeTlsConnector::new(connector))
+        }
+    };
+    result.map_err(|error| format!("PostgreSQL error: {error}"))
+}
+
+fn connect_sqlite(spec: &ConnSpec) -> Result<rusqlite::Connection, String> {
+    let path = spec.database.trim();
+    if path.is_empty() {
+        return Err("SQLite database file path is empty".to_string());
+    }
+    if path != ":memory:" {
+        let fs_path = std::path::Path::new(path);
+        if !fs_path.exists() {
+            return Err(format!("SQLite database file not found: {path}"));
+        }
+        if fs_path.is_dir() {
+            return Err(format!("SQLite path is a directory: {path}"));
+        }
+    }
+    let flags = rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX;
+    let conn = rusqlite::Connection::open_with_flags(path, flags).map_err(|error| format!("SQLite error: {error}"))?;
+    conn.busy_timeout(Duration::from_secs(15))
+        .map_err(|error| format!("SQLite error: {error}"))?;
+    conn.query_row("SELECT 1", [], |_| Ok(()))
+        .map_err(|error| format!("SQLite error: {error}"))?;
+    Ok(conn)
+}
+
+impl Session {
+    pub fn connect(spec: &ConnSpec) -> Result<Session, String> {
+        let backend = match spec.dialect {
+            Dialect::MySql => Backend::MySql(connect_mysql(spec)?),
+            Dialect::Postgres => Backend::Postgres(Mutex::new(connect_postgres(spec)?)),
+            Dialect::Sqlite => Backend::Sqlite(Mutex::new(connect_sqlite(spec)?)),
+        };
+        Ok(Session {
+            id: spec.id.clone(),
+            name: spec.name.clone(),
+            dialect: spec.dialect,
+            database: spec.database.clone(),
+            host: spec.host.clone(),
+            port: spec.port,
+            backend,
+        })
+    }
+
+    pub fn to_json(&self) -> Json {
+        json!({
+            "id": self.id,
+            "name": self.name,
+            "dialect": self.dialect.as_str(),
+            "database": self.database,
+            "host": self.host,
+            "port": self.port,
+        })
+    }
+
+    pub fn server_info(&self) -> Result<String, String> {
+        match &self.backend {
+            Backend::MySql(pool) => {
+                let mut conn = pool.get_conn().map_err(mysql_err)?;
+                let value: Option<String> = conn
+                    .query_first("SELECT VERSION()")
+                    .map_err(mysql_err)?;
+                Ok(format!("MySQL {}", value.unwrap_or_default()))
+            }
+            Backend::Postgres(client) => {
+                let mut guard = client.lock().map_err(|_| "PostgreSQL connection lock poisoned".to_string())?;
+                let row = guard.query_one("SELECT version()", &[]).map_err(pg_err)?;
+                let version: String = row.get(0);
+                let short = version.split(" on ").next().unwrap_or(&version).to_string();
+                Ok(short)
+            }
+            Backend::Sqlite(conn) => {
+                let guard = conn.lock().map_err(|_| "SQLite connection lock poisoned".to_string())?;
+                let version: String = guard
+                    .query_row("SELECT sqlite_version()", [], |row| row.get(0))
+                    .map_err(sqlite_err)?;
+                Ok(format!("SQLite {version}"))
+            }
+        }
+    }
+
+    /// Resolve an empty namespace to the connection's default database/schema.
+    pub fn effective_namespace(&self, namespace: &str) -> Result<String, String> {
+        let trimmed = namespace.trim();
+        match self.dialect {
+            Dialect::MySql => {
+                let ns = if trimmed.is_empty() { self.database.clone() } else { trimmed.to_string() };
+                if ns.is_empty() {
+                    Err("No database selected for this MySQL connection".to_string())
+                } else {
+                    Ok(ns)
+                }
+            }
+            Dialect::Postgres => Ok(if trimmed.is_empty() { "public".to_string() } else { trimmed.to_string() }),
+            Dialect::Sqlite => Ok(if trimmed.is_empty() { "main".to_string() } else { trimmed.to_string() }),
+        }
+    }
+
+    pub fn list_namespaces(&self) -> Result<Namespaces, String> {
+        match &self.backend {
+            Backend::MySql(pool) => {
+                let (_, rows) = mysql_raw(pool, "SELECT schema_name FROM information_schema.schemata ORDER BY schema_name")?;
+                let items: Vec<String> = rows.iter().filter_map(|row| mv_string(&row[0])).collect();
+                let default = if !self.database.is_empty() && items.iter().any(|item| item == &self.database) {
+                    Some(self.database.clone())
+                } else {
+                    items
+                        .iter()
+                        .find(|item| !is_mysql_system_schema(item))
+                        .cloned()
+                        .or_else(|| items.first().cloned())
+                };
+                Ok(Namespaces { kind: "database", items, default })
+            }
+            Backend::Postgres(client) => {
+                let mut guard = client.lock().map_err(|_| "PostgreSQL connection lock poisoned".to_string())?;
+                let rows = guard
+                    .query(
+                        "SELECT nspname FROM pg_namespace WHERE nspname <> 'information_schema' AND nspname NOT LIKE 'pg\\_%' ORDER BY nspname",
+                        &[],
+                    )
+                    .map_err(pg_err)?;
+                let items: Vec<String> = rows.iter().map(|row| row.get::<usize, String>(0)).collect();
+                let default = if items.iter().any(|item| item == "public") {
+                    Some("public".to_string())
+                } else {
+                    items.first().cloned()
+                };
+                Ok(Namespaces { kind: "schema", items, default })
+            }
+            Backend::Sqlite(conn) => {
+                let guard = conn.lock().map_err(|_| "SQLite connection lock poisoned".to_string())?;
+                let mut stmt = guard.prepare("PRAGMA database_list").map_err(sqlite_err)?;
+                let rows = stmt
+                    .query_map([], |row| row.get::<usize, String>(1))
+                    .map_err(sqlite_err)?;
+                let mut items = Vec::new();
+                for name in rows {
+                    items.push(name.map_err(sqlite_err)?);
+                }
+                let default = if items.iter().any(|item| item == "main") {
+                    Some("main".to_string())
+                } else {
+                    items.first().cloned()
+                };
+                Ok(Namespaces { kind: "database", items, default })
+            }
+        }
+    }
+
+    pub fn list_tables(&self, namespace: &str) -> Result<Vec<TableItem>, String> {
+        let ns = self.effective_namespace(namespace)?;
+        match &self.backend {
+            Backend::MySql(pool) => {
+                let dialect = Dialect::MySql;
+                let sql = format!(
+                    "SELECT TABLE_NAME, TABLE_TYPE FROM information_schema.tables WHERE table_schema = {} ORDER BY TABLE_NAME",
+                    dialect.quote_string(&ns)
+                );
+                let (_, rows) = mysql_raw(pool, &sql)?;
+                Ok(rows
+                    .iter()
+                    .filter_map(|row| {
+                        let name = mv_string(&row[0])?;
+                        let table_type = mv_string(&row[1]).unwrap_or_default().to_ascii_uppercase();
+                        let kind = if table_type.contains("VIEW") { "view" } else { "table" };
+                        Some(TableItem { name, kind: kind.to_string() })
+                    })
+                    .collect())
+            }
+            Backend::Postgres(client) => {
+                let dialect = Dialect::Postgres;
+                let sql = format!(
+                    "SELECT table_name, table_type FROM information_schema.tables WHERE table_schema = {} ORDER BY table_name",
+                    dialect.quote_string(&ns)
+                );
+                let mut guard = client.lock().map_err(|_| "PostgreSQL connection lock poisoned".to_string())?;
+                let rows = guard.query(sql.as_str(), &[]).map_err(pg_err)?;
+                Ok(rows
+                    .iter()
+                    .map(|row| {
+                        let name: String = row.get(0);
+                        let table_type: String = row.get(1);
+                        let kind = if table_type.to_ascii_uppercase().contains("VIEW") { "view" } else { "table" };
+                        TableItem { name, kind: kind.to_string() }
+                    })
+                    .collect())
+            }
+            Backend::Sqlite(conn) => {
+                let dialect = Dialect::Sqlite;
+                let guard = conn.lock().map_err(|_| "SQLite connection lock poisoned".to_string())?;
+                let sql = format!(
+                    "SELECT name, type FROM {}.sqlite_master WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite_%' ORDER BY name",
+                    dialect.quote_ident(&ns)
+                );
+                let mut stmt = guard.prepare(&sql).map_err(sqlite_err)?;
+                let rows = stmt
+                    .query_map([], |row| {
+                        Ok(TableItem { name: row.get(0)?, kind: row.get(1)? })
+                    })
+                    .map_err(sqlite_err)?;
+                let mut tables = Vec::new();
+                for item in rows {
+                    tables.push(item.map_err(sqlite_err)?);
+                }
+                Ok(tables)
+            }
+        }
+    }
+
+    pub fn table_meta(&self, namespace: &str, table: &str) -> Result<TableMeta, String> {
+        let ns = self.effective_namespace(namespace)?;
+        match &self.backend {
+            Backend::MySql(pool) => {
+                let dialect = Dialect::MySql;
+                let sql = format!(
+                    "SELECT COLUMN_NAME, DATA_TYPE, COLUMN_TYPE, IS_NULLABLE, EXTRA, COLUMN_DEFAULT \
+                     FROM information_schema.columns WHERE table_schema = {} AND table_name = {} ORDER BY ORDINAL_POSITION",
+                    dialect.quote_string(&ns),
+                    dialect.quote_string(table)
+                );
+                let (_, rows) = mysql_raw(pool, &sql)?;
+                if rows.is_empty() {
+                    return Err(format!("Table not found: {ns}.{table}"));
+                }
+                let mut columns = Vec::with_capacity(rows.len());
+                for row in &rows {
+                    let name = mv_string(&row[0]).unwrap_or_default();
+                    let data_type = mv_string(&row[1]).unwrap_or_default().to_ascii_lowercase();
+                    let column_type = mv_string(&row[2]).unwrap_or_default().to_ascii_lowercase();
+                    let nullable = mv_string(&row[3]).map(|value| value.eq_ignore_ascii_case("YES")).unwrap_or(false);
+                    let extra = mv_string(&row[4]).unwrap_or_default().to_ascii_lowercase();
+                    let default_value = mv_string(&row[5]);
+                    columns.push(ColumnMeta {
+                        name,
+                        data_type,
+                        nullable,
+                        primary_key: false,
+                        auto_increment: extra.contains("auto_increment"),
+                        default_value,
+                        unsigned: column_type.contains("unsigned"),
+                    });
+                }
+                let pk_sql = format!(
+                    "SELECT COLUMN_NAME FROM information_schema.key_column_usage WHERE table_schema = {} AND table_name = {} AND constraint_name = 'PRIMARY' ORDER BY ORDINAL_POSITION",
+                    dialect.quote_string(&ns),
+                    dialect.quote_string(table)
+                );
+                let (_, pk_rows) = mysql_raw(pool, &pk_sql)?;
+                let primary_key: Vec<String> = pk_rows.iter().filter_map(|row| mv_string(&row[0])).collect();
+                for column in &mut columns {
+                    column.primary_key = primary_key.iter().any(|name| name == &column.name);
+                }
+                Ok(TableMeta { columns, primary_key })
+            }
+            Backend::Postgres(client) => {
+                let dialect = Dialect::Postgres;
+                let sql = format!(
+                    "SELECT column_name, udt_name, is_nullable, column_default, is_identity \
+                     FROM information_schema.columns WHERE table_schema = {} AND table_name = {} ORDER BY ordinal_position",
+                    dialect.quote_string(&ns),
+                    dialect.quote_string(table)
+                );
+                let mut guard = client.lock().map_err(|_| "PostgreSQL connection lock poisoned".to_string())?;
+                let rows = guard.query(sql.as_str(), &[]).map_err(pg_err)?;
+                if rows.is_empty() {
+                    return Err(format!("Table not found: {ns}.{table}"));
+                }
+                let mut columns = Vec::with_capacity(rows.len());
+                for row in &rows {
+                    let name: String = row.get(0);
+                    let udt: String = row.get(1);
+                    let nullable: String = row.get(2);
+                    let default_value: Option<String> = row.get(3);
+                    let identity: String = row.get(4);
+                    let auto_increment = identity == "YES"
+                        || default_value.as_deref().map(|value| value.starts_with("nextval(")).unwrap_or(false);
+                    columns.push(ColumnMeta {
+                        name,
+                        data_type: udt,
+                        nullable: nullable == "YES",
+                        primary_key: false,
+                        auto_increment,
+                        default_value,
+                        unsigned: false,
+                    });
+                }
+                let pk_sql = format!(
+                    "SELECT kcu.column_name FROM information_schema.table_constraints tc \
+                     JOIN information_schema.key_column_usage kcu \
+                       ON tc.constraint_name = kcu.constraint_name AND tc.constraint_schema = kcu.constraint_schema AND tc.table_name = kcu.table_name \
+                     WHERE tc.constraint_type = 'PRIMARY KEY' AND tc.table_schema = {} AND tc.table_name = {} \
+                     ORDER BY kcu.ordinal_position",
+                    dialect.quote_string(&ns),
+                    dialect.quote_string(table)
+                );
+                let pk_rows = guard.query(pk_sql.as_str(), &[]).map_err(pg_err)?;
+                let primary_key: Vec<String> = pk_rows.iter().map(|row| row.get::<usize, String>(0)).collect();
+                for column in &mut columns {
+                    column.primary_key = primary_key.iter().any(|name| name == &column.name);
+                }
+                Ok(TableMeta { columns, primary_key })
+            }
+            Backend::Sqlite(conn) => {
+                let dialect = Dialect::Sqlite;
+                let guard = conn.lock().map_err(|_| "SQLite connection lock poisoned".to_string())?;
+                let sql = format!(
+                    "PRAGMA {}.table_info({})",
+                    dialect.quote_ident(&ns),
+                    dialect.quote_ident(table)
+                );
+                let mut stmt = guard.prepare(&sql).map_err(sqlite_err)?;
+                struct RawColumn {
+                    name: String,
+                    data_type: String,
+                    notnull: i64,
+                    default_value: Option<String>,
+                    pk: i64,
+                }
+                let mapped = stmt
+                    .query_map([], |row| {
+                        Ok(RawColumn {
+                            name: row.get(1)?,
+                            data_type: row.get::<usize, Option<String>>(2)?.unwrap_or_default(),
+                            notnull: row.get(3)?,
+                            default_value: row.get(4)?,
+                            pk: row.get(5)?,
+                        })
+                    })
+                    .map_err(sqlite_err)?;
+                let mut raw_columns = Vec::new();
+                for item in mapped {
+                    raw_columns.push(item.map_err(sqlite_err)?);
+                }
+                if raw_columns.is_empty() {
+                    return Err(format!("Table not found: {ns}.{table}"));
+                }
+                let mut pk_columns: Vec<(i64, String)> = raw_columns
+                    .iter()
+                    .filter(|column| column.pk > 0)
+                    .map(|column| (column.pk, column.name.clone()))
+                    .collect();
+                pk_columns.sort_by_key(|(position, _)| *position);
+                let primary_key: Vec<String> = pk_columns.into_iter().map(|(_, name)| name).collect();
+                let columns = raw_columns
+                    .into_iter()
+                    .map(|column| ColumnMeta {
+                        primary_key: column.pk > 0,
+                        data_type: column.data_type.to_ascii_lowercase(),
+                        nullable: column.notnull == 0,
+                        default_value: column.default_value,
+                        auto_increment: false,
+                        unsigned: false,
+                        name: column.name,
+                    })
+                    .collect();
+                Ok(TableMeta { columns, primary_key })
+            }
+        }
+    }
+
+    /// Fetch `columns` from `table`, applying an optional raw SQL WHERE fragment.
+    /// Returns at most `limit` rows.
+    pub fn fetch_rows(
+        &self,
+        namespace: &str,
+        table: &str,
+        columns: &[ColumnMeta],
+        filter: Option<&str>,
+        limit: usize,
+    ) -> Result<Vec<Vec<Cell>>, String> {
+        let ns = self.effective_namespace(namespace)?;
+        let filter = filter.map(str::trim).filter(|value| !value.is_empty());
+        let dialect = self.dialect;
+        match &self.backend {
+            Backend::MySql(pool) => {
+                let select_list: Vec<String> = columns.iter().map(|column| dialect.quote_ident(&column.name)).collect();
+                let mut sql = format!(
+                    "SELECT {} FROM {}",
+                    select_list.join(", "),
+                    dialect.qualified(Some(&ns), table)
+                );
+                if let Some(condition) = filter {
+                    sql.push_str(&format!(" WHERE ({condition})"));
+                }
+                sql.push_str(&format!(" LIMIT {limit}"));
+                let (result_columns, raw_rows) = mysql_raw(pool, &sql)?;
+                let mut rows = Vec::with_capacity(raw_rows.len());
+                for raw in raw_rows {
+                    let mut cells = Vec::with_capacity(result_columns.len());
+                    for (index, value) in raw.iter().enumerate() {
+                        let column = result_columns.get(index);
+                        let class = columns.get(index).map(|meta| class_of(dialect, &meta.data_type, meta.unsigned)).unwrap_or(Class::Text);
+                        cells.push(parse_mysql_cell(value, column, class));
+                    }
+                    rows.push(cells);
+                }
+                Ok(rows)
+            }
+            Backend::Postgres(client) => {
+                let mut select_list = Vec::with_capacity(columns.len());
+                let mut native: Vec<Option<&'static str>> = Vec::with_capacity(columns.len());
+                for column in columns {
+                    let udt = column.data_type.to_ascii_lowercase();
+                    let kind = match udt.as_str() {
+                        "int2" => Some("int2"),
+                        "int4" => Some("int4"),
+                        "int8" => Some("int8"),
+                        "float4" => Some("float4"),
+                        "float8" => Some("float8"),
+                        "bool" => Some("bool"),
+                        "text" | "varchar" | "bpchar" | "name" => Some("text"),
+                        "bytea" => Some("bytea"),
+                        _ => None,
+                    };
+                    let quoted = dialect.quote_ident(&column.name);
+                    match kind {
+                        Some(_) => select_list.push(quoted),
+                        // Cast everything else (numeric, timestamps, json, uuid, arrays, enums, …) to text
+                        // so one code path can decode it without driver-specific type plugins.
+                        None => select_list.push(format!("{quoted}::text")),
+                    }
+                    native.push(kind);
+                }
+                let mut sql = format!(
+                    "SELECT {} FROM {}",
+                    select_list.join(", "),
+                    dialect.qualified(Some(&ns), table)
+                );
+                if let Some(condition) = filter {
+                    sql.push_str(&format!(" WHERE ({condition})"));
+                }
+                sql.push_str(&format!(" LIMIT {limit}"));
+                let mut guard = client.lock().map_err(|_| "PostgreSQL connection lock poisoned".to_string())?;
+                let pg_rows = guard.query(sql.as_str(), &[]).map_err(pg_err)?;
+                let mut rows = Vec::with_capacity(pg_rows.len());
+                for row in &pg_rows {
+                    let mut cells = Vec::with_capacity(columns.len());
+                    for (index, column) in columns.iter().enumerate() {
+                        let cell = match native[index] {
+                            Some("int2") => pg_get::<i16>(row, index)?.map(|value| Cell::Int(value as i64)),
+                            Some("int4") => pg_get::<i32>(row, index)?.map(|value| Cell::Int(value as i64)),
+                            Some("int8") => pg_get::<i64>(row, index)?.map(Cell::Int),
+                            Some("float4") => pg_get::<f32>(row, index)?.map(|value| Cell::Float(value as f64)),
+                            Some("float8") => pg_get::<f64>(row, index)?.map(Cell::Float),
+                            Some("bool") => pg_get::<bool>(row, index)?.map(Cell::Bool),
+                            Some("text") => pg_get::<String>(row, index)?.map(Cell::Text),
+                            Some("bytea") => pg_get::<Vec<u8>>(row, index)?.map(Cell::Bytes),
+                            _ => Some(match pg_get::<String>(row, index)? {
+                                None => Cell::Null,
+                                Some(text) => match class_of(Dialect::Postgres, &column.data_type, false) {
+                                    Class::Decimal => Cell::Dec(text),
+                                    Class::Date => Cell::Date(canon_date(&text)),
+                                    _ => Cell::Text(text),
+                                },
+                            }),
+                        };
+                        cells.push(cell.unwrap_or(Cell::Null));
+                    }
+                    rows.push(cells);
+                }
+                Ok(rows)
+            }
+            Backend::Sqlite(conn) => {
+                let guard = conn.lock().map_err(|_| "SQLite connection lock poisoned".to_string())?;
+                let select_list: Vec<String> = columns.iter().map(|column| dialect.quote_ident(&column.name)).collect();
+                let mut sql = format!(
+                    "SELECT {} FROM {}",
+                    select_list.join(", "),
+                    dialect.qualified(Some(&ns), table)
+                );
+                if let Some(condition) = filter {
+                    sql.push_str(&format!(" WHERE ({condition})"));
+                }
+                sql.push_str(&format!(" LIMIT {limit}"));
+                let mut stmt = guard.prepare(&sql).map_err(sqlite_err)?;
+                let column_count = stmt.column_count();
+                let mut cursor = stmt.query([]).map_err(sqlite_err)?;
+                let mut rows = Vec::new();
+                while let Some(row) = cursor.next().map_err(sqlite_err)? {
+                    let mut cells = Vec::with_capacity(column_count);
+                    for index in 0..column_count {
+                        let value = row.get_ref(index).map_err(sqlite_err)?;
+                        let cell = match value {
+                            rusqlite::types::ValueRef::Null => Cell::Null,
+                            rusqlite::types::ValueRef::Integer(number) => Cell::Int(number),
+                            rusqlite::types::ValueRef::Real(number) => Cell::Float(number),
+                            rusqlite::types::ValueRef::Text(bytes) => Cell::Text(String::from_utf8_lossy(bytes).into_owned()),
+                            rusqlite::types::ValueRef::Blob(bytes) => Cell::Bytes(bytes.to_vec()),
+                        };
+                        cells.push(cell);
+                    }
+                    rows.push(cells);
+                }
+                Ok(rows)
+            }
+        }
+    }
+
+    /// Execute statements inside one transaction. With `continue_on_error` every
+    /// statement runs under its own savepoint so successful statements still commit.
+    pub fn execute_statements(
+        &self,
+        statements: &[String],
+        continue_on_error: bool,
+        progress: &dyn Fn(usize, usize),
+    ) -> Result<ExecOutcome, String> {
+        match &self.backend {
+            Backend::MySql(pool) => mysql_exec(pool, statements, continue_on_error, progress),
+            Backend::Postgres(client) => {
+                let mut guard = client.lock().map_err(|_| "PostgreSQL connection lock poisoned".to_string())?;
+                pg_exec(&mut guard, statements, continue_on_error, progress)
+            }
+            Backend::Sqlite(conn) => {
+                let guard = conn.lock().map_err(|_| "SQLite connection lock poisoned".to_string())?;
+                sqlite_exec(&guard, statements, continue_on_error, progress)
+            }
+        }
+    }
+}
+
+fn is_mysql_system_schema(name: &str) -> bool {
+    matches!(name, "information_schema" | "mysql" | "performance_schema" | "sys" | "ndbinfo")
+}
+
+// ---------------------------------------------------------------------------
+// MySQL helpers
+// ---------------------------------------------------------------------------
+
+fn mysql_raw(pool: &mysql::Pool, sql: &str) -> Result<(Vec<mysql::Column>, Vec<Vec<mysql::Value>>), String> {
+    let mut conn = pool.get_conn().map_err(mysql_err)?;
+    let mut result = conn.query_iter(sql).map_err(mysql_err)?;
+    let columns: Vec<mysql::Column> = result.columns().as_ref().to_vec();
+    let mut rows = Vec::new();
+    for row in result.by_ref() {
+        let mut row = row.map_err(mysql_err)?;
+        let mut values = Vec::with_capacity(columns.len());
+        for index in 0..columns.len() {
+            let value: mysql::Value = row.take(index).unwrap_or(mysql::Value::NULL);
+            values.push(value);
+        }
+        rows.push(values);
+    }
+    Ok((columns, rows))
+}
+
+fn mv_string(value: &mysql::Value) -> Option<String> {
+    use mysql::Value as V;
+    match value {
+        V::NULL => None,
+        V::Bytes(bytes) => Some(String::from_utf8_lossy(bytes).into_owned()),
+        V::Int(number) => Some(number.to_string()),
+        V::UInt(number) => Some(number.to_string()),
+        V::Float(number) => Some(crate::value::float_to_string(*number as f64)),
+        V::Double(number) => Some(crate::value::float_to_string(*number)),
+        _ => None,
+    }
+}
+
+fn format_mysql_datetime(year: u16, month: u8, day: u8, hour: u8, minute: u8, second: u8, micros: u32) -> String {
+    let mut out = format!("{year:04}-{month:02}-{day:02} {hour:02}:{minute:02}:{second:02}");
+    if micros > 0 {
+        out.push_str(&format!(".{micros:06}"));
+    }
+    canon_date(&out)
+}
+
+fn format_mysql_time(negative: bool, days: u32, hours: u8, minutes: u8, seconds: u8, micros: u32) -> String {
+    let total_hours = days * 24 + hours as u32;
+    let mut out = format!("{}{total_hours:02}:{minutes:02}:{seconds:02}", if negative { "-" } else { "" });
+    if micros > 0 {
+        out.push_str(&format!(".{micros:06}"));
+    }
+    canon_date(&out)
+}
+
+fn parse_mysql_cell(value: &mysql::Value, column: Option<&mysql::Column>, class: Class) -> Cell {
+    use mysql::Value as V;
+    let type_code = column.map(|col| col.column_type() as u8).unwrap_or(253);
+    let unsigned = column
+        .map(|col| col.flags().contains(mysql::consts::ColumnFlags::UNSIGNED_FLAG))
+        .unwrap_or(false);
+    let binary_charset = column.map(|col| col.character_set() == 63).unwrap_or(false);
+    match value {
+        V::NULL => Cell::Null,
+        V::Int(number) => Cell::Int(*number),
+        V::UInt(number) => Cell::UInt(*number),
+        V::Float(number) => Cell::Float(*number as f64),
+        V::Double(number) => Cell::Float(*number),
+        V::Date(year, month, day, hour, minute, second, micros) => {
+            Cell::Date(format_mysql_datetime(*year, *month, *day, *hour, *minute, *second, *micros))
+        }
+        V::Time(negative, days, hours, minutes, seconds, micros) => {
+            Cell::Date(format_mysql_time(*negative, *days, *hours, *minutes, *seconds, *micros))
+        }
+        V::Bytes(bytes) => {
+            let text = String::from_utf8_lossy(bytes).into_owned();
+            match type_code {
+                // Integer family in the text protocol.
+                1 | 2 | 3 | 8 | 9 | 13 => {
+                    let parsed = if unsigned {
+                        text.parse::<u64>().ok().map(Cell::UInt)
+                    } else {
+                        text.parse::<i64>().ok().map(Cell::Int)
+                    };
+                    parsed.unwrap_or(Cell::Text(text))
+                }
+                // FLOAT / DOUBLE.
+                4 | 5 => text.parse::<f64>().map(Cell::Float).unwrap_or(Cell::Text(text)),
+                // DECIMAL / NEWDECIMAL.
+                0 | 246 => Cell::Dec(text),
+                // DATE / DATETIME / TIMESTAMP (and their binary-protocol twins).
+                7 | 10 | 12 | 14 | 17 | 18 => Cell::Date(canon_date(&text)),
+                // TIME / TIME2.
+                11 | 19 => Cell::Date(canon_date(&text)),
+                // String family: VARCHAR, VAR_STRING, STRING, ENUM, SET, JSON.
+                15 | 245 | 247 | 248 | 253 | 254 => {
+                    if binary_charset {
+                        match class {
+                            Class::Decimal => Cell::Dec(text),
+                            Class::Date => Cell::Date(canon_date(&text)),
+                            _ => Cell::Bytes(bytes.clone()),
+                        }
+                    } else {
+                        match class {
+                            Class::Decimal => Cell::Dec(text),
+                            Class::Date => Cell::Date(canon_date(&text)),
+                            Class::Bytes => Cell::Bytes(bytes.clone()),
+                            _ => Cell::Text(text),
+                        }
+                    }
+                }
+                // BLOBs, BIT and GEOMETRY types.
+                _ => match class {
+                    Class::Decimal => Cell::Dec(text),
+                    Class::Date => Cell::Date(canon_date(&text)),
+                    Class::Bytes => Cell::Bytes(bytes.clone()),
+                    _ if binary_charset => Cell::Bytes(bytes.clone()),
+                    _ => Cell::Text(text),
+                },
+            }
+        }
+    }
+}
+
+fn mysql_exec(
+    pool: &mysql::Pool,
+    statements: &[String],
+    continue_on_error: bool,
+    progress: &dyn Fn(usize, usize),
+) -> Result<ExecOutcome, String> {
+    let mut conn = pool.get_conn().map_err(mysql_err)?;
+    conn.query_drop("START TRANSACTION").map_err(mysql_err)?;
+    let total = statements.len();
+    let mut outcome = ExecOutcome::default();
+    for (index, sql) in statements.iter().enumerate() {
+        let result: Result<(), String> = if continue_on_error {
+            let savepoint = format!("dbxsync_sp_{index}");
+            match conn.query_drop(format!("SAVEPOINT {savepoint}")) {
+                Err(error) => Err(mysql_err(error)),
+                Ok(()) => match conn.query_drop(sql.as_str()) {
+                    Ok(()) => {
+                        let _ = conn.query_drop(format!("RELEASE SAVEPOINT {savepoint}"));
+                        Ok(())
+                    }
+                    Err(error) => {
+                        let _ = conn.query_drop(format!("ROLLBACK TO SAVEPOINT {savepoint}"));
+                        let _ = conn.query_drop(format!("RELEASE SAVEPOINT {savepoint}"));
+                        Err(mysql_err(error))
+                    }
+                },
+            }
+        } else {
+            conn.query_drop(sql.as_str()).map_err(mysql_err)
+        };
+        match result {
+            Ok(()) => outcome.executed += 1,
+            Err(message) => {
+                outcome.failed += 1;
+                outcome.errors.push(StmtError { index, message });
+                if !continue_on_error {
+                    let _ = conn.query_drop("ROLLBACK");
+                    outcome.executed = 0;
+                    outcome.rolled_back = true;
+                    return Ok(outcome);
+                }
+            }
+        }
+        progress(index + 1, total);
+    }
+    if let Err(error) = conn.query_drop("COMMIT") {
+        let _ = conn.query_drop("ROLLBACK");
+        return Err(format!("Commit failed: {}", mysql_err(error)));
+    }
+    Ok(outcome)
+}
+
+// ---------------------------------------------------------------------------
+// PostgreSQL helpers
+// ---------------------------------------------------------------------------
+
+fn pg_err(error: postgres::Error) -> String {
+    match error.as_db_error() {
+        Some(db) => format!("PostgreSQL error ({}): {}", db.code().code(), db.message()),
+        None => format!("PostgreSQL error: {error}"),
+    }
+}
+
+fn pg_get<'a, T>(row: &'a postgres::Row, index: usize) -> Result<Option<T>, String>
+where
+    T: postgres::types::FromSql<'a>,
+{
+    row.try_get::<usize, Option<T>>(index)
+        .map_err(|error| format!("PostgreSQL column {index}: {error}"))
+}
+
+fn pg_exec(
+    client: &mut postgres::Client,
+    statements: &[String],
+    continue_on_error: bool,
+    progress: &dyn Fn(usize, usize),
+) -> Result<ExecOutcome, String> {
+    client.batch_execute("BEGIN").map_err(pg_err)?;
+    let total = statements.len();
+    let mut outcome = ExecOutcome::default();
+    for (index, sql) in statements.iter().enumerate() {
+        let result: Result<(), String> = if continue_on_error {
+            let savepoint = format!("dbxsync_sp_{index}");
+            match client.batch_execute(&format!("SAVEPOINT {savepoint}")) {
+                Err(error) => Err(pg_err(error)),
+                Ok(()) => match client.batch_execute(sql.as_str()) {
+                    Ok(()) => {
+                        let _ = client.batch_execute(&format!("RELEASE SAVEPOINT {savepoint}"));
+                        Ok(())
+                    }
+                    Err(error) => {
+                        let _ = client.batch_execute(&format!("ROLLBACK TO SAVEPOINT {savepoint}"));
+                        let _ = client.batch_execute(&format!("RELEASE SAVEPOINT {savepoint}"));
+                        Err(pg_err(error))
+                    }
+                },
+            }
+        } else {
+            client.batch_execute(sql.as_str()).map_err(pg_err)
+        };
+        match result {
+            Ok(()) => outcome.executed += 1,
+            Err(message) => {
+                outcome.failed += 1;
+                outcome.errors.push(StmtError { index, message });
+                if !continue_on_error {
+                    let _ = client.batch_execute("ROLLBACK");
+                    outcome.executed = 0;
+                    outcome.rolled_back = true;
+                    return Ok(outcome);
+                }
+            }
+        }
+        progress(index + 1, total);
+    }
+    if let Err(error) = client.batch_execute("COMMIT") {
+        let _ = client.batch_execute("ROLLBACK");
+        return Err(format!("Commit failed: {}", pg_err(error)));
+    }
+    Ok(outcome)
+}
+
+// ---------------------------------------------------------------------------
+// SQLite helpers
+// ---------------------------------------------------------------------------
+
+fn sqlite_err(error: rusqlite::Error) -> String {
+    format!("SQLite error: {error}")
+}
+
+fn sqlite_exec(
+    conn: &rusqlite::Connection,
+    statements: &[String],
+    continue_on_error: bool,
+    progress: &dyn Fn(usize, usize),
+) -> Result<ExecOutcome, String> {
+    conn.execute_batch("BEGIN IMMEDIATE").map_err(sqlite_err)?;
+    let total = statements.len();
+    let mut outcome = ExecOutcome::default();
+    for (index, sql) in statements.iter().enumerate() {
+        let result: Result<(), String> = if continue_on_error {
+            let savepoint = format!("dbxsync_sp_{index}");
+            match conn.execute_batch(&format!("SAVEPOINT {savepoint}")) {
+                Err(error) => Err(sqlite_err(error)),
+                Ok(()) => match conn.execute_batch(sql.as_str()) {
+                    Ok(()) => {
+                        let _ = conn.execute_batch(&format!("RELEASE SAVEPOINT {savepoint}"));
+                        Ok(())
+                    }
+                    Err(error) => {
+                        let _ = conn.execute_batch(&format!("ROLLBACK TO SAVEPOINT {savepoint}"));
+                        let _ = conn.execute_batch(&format!("RELEASE SAVEPOINT {savepoint}"));
+                        Err(sqlite_err(error))
+                    }
+                },
+            }
+        } else {
+            conn.execute_batch(sql.as_str()).map_err(sqlite_err)
+        };
+        match result {
+            Ok(()) => outcome.executed += 1,
+            Err(message) => {
+                outcome.failed += 1;
+                outcome.errors.push(StmtError { index, message });
+                if !continue_on_error {
+                    let _ = conn.execute_batch("ROLLBACK");
+                    outcome.executed = 0;
+                    outcome.rolled_back = true;
+                    return Ok(outcome);
+                }
+            }
+        }
+        progress(index + 1, total);
+    }
+    if let Err(error) = conn.execute_batch("COMMIT") {
+        let _ = conn.execute_batch("ROLLBACK");
+        return Err(format!("Commit failed: {}", sqlite_err(error)));
+    }
+    Ok(outcome)
+}

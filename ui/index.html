@@ -1,0 +1,3797 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DBX Data Sync</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: var(--color-base-100, Canvas);
+        --bg-soft: var(--color-base-200, color-mix(in srgb, Canvas 96%, CanvasText));
+        --bg-mute: var(--color-base-300, color-mix(in srgb, Canvas 91%, CanvasText));
+        --fg: var(--color-base-content, CanvasText);
+        --primary: var(--color-primary, #4f46e5);
+        --primary-fg: var(--color-primary-content, #ffffff);
+        --error: var(--color-error, #dc2626);
+        --error-fg: var(--color-error-content, #ffffff);
+        --muted: color-mix(in srgb, var(--fg) 58%, transparent);
+        --border: color-mix(in srgb, var(--fg) 13%, transparent);
+        --border-strong: color-mix(in srgb, var(--fg) 24%, transparent);
+        --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+        --shadow-lg: 0 18px 50px rgba(15, 23, 42, 0.24);
+        --c-insert: #15803d;
+        --c-insert-bg: rgba(22, 163, 74, 0.12);
+        --c-update: #b45309;
+        --c-update-bg: rgba(217, 119, 6, 0.14);
+        --c-delete: #b91c1c;
+        --c-delete-bg: rgba(220, 38, 38, 0.12);
+        --c-same: #6b7280;
+        --c-same-bg: rgba(107, 114, 128, 0.12);
+        --c-key: #6d28d9;
+        --c-key-bg: rgba(124, 58, 237, 0.12);
+        --radius: 10px;
+        --mono: ui-monospace, SFMono-Regular, "SF Mono", Consolas, "Liberation Mono", Menlo, monospace;
+      }
+      [data-dbx-theme="dark"] {
+        --c-insert: #4ade80;
+        --c-insert-bg: rgba(74, 222, 128, 0.14);
+        --c-update: #fbbf24;
+        --c-update-bg: rgba(251, 191, 36, 0.15);
+        --c-delete: #f87171;
+        --c-delete-bg: rgba(248, 113, 113, 0.14);
+        --c-same: #9ca3af;
+        --c-same-bg: rgba(156, 163, 175, 0.14);
+        --c-key: #c4b5fd;
+        --c-key-bg: rgba(167, 139, 250, 0.16);
+        --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+        --shadow-lg: 0 18px 50px rgba(0, 0, 0, 0.55);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        margin: 0;
+        font-family: Inter, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+        font-size: 13px;
+        line-height: 1.45;
+        color: var(--fg);
+        background: var(--bg-soft);
+        -webkit-font-smoothing: antialiased;
+      }
+      #app {
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      .mono {
+        font-family: var(--mono);
+        font-size: 11.5px;
+      }
+      .hint {
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.5;
+      }
+      .grow {
+        flex: 1;
+      }
+      .muted {
+        color: var(--muted);
+      }
+      .eyebrow {
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+
+      /* ---------- top bar ---------- */
+      .topbar {
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 10px 20px;
+        background: var(--bg);
+        border-bottom: 1px solid var(--border);
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+      }
+      .brand-logo {
+        flex: none;
+        display: block;
+        border-radius: 9px;
+      }
+      .brand-name {
+        font-size: 14px;
+        font-weight: 700;
+        line-height: 1.2;
+      }
+      .brand-sub {
+        font-size: 11px;
+        color: var(--muted);
+        letter-spacing: 0.02em;
+      }
+      .topbar-right {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex: none;
+      }
+      .conn-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 26px;
+        padding: 0 10px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 550;
+        background: var(--bg-soft);
+        border: 1px solid var(--border);
+        color: var(--muted);
+        white-space: nowrap;
+      }
+      .conn-pill .dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--c-same);
+      }
+      .conn-pill.is-ok {
+        color: var(--c-insert);
+        border-color: color-mix(in srgb, var(--c-insert) 30%, transparent);
+        background: var(--c-insert-bg);
+      }
+      .conn-pill.is-ok .dot {
+        background: var(--c-insert);
+      }
+
+      /* ---------- layout ---------- */
+      .main {
+        flex: 1;
+        overflow: auto;
+        min-height: 0;
+      }
+      .page {
+        max-width: 1240px;
+        margin: 0 auto;
+        padding: 16px 20px 28px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .card {
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow-sm);
+        padding: 16px;
+      }
+      .loading-screen {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 60px 20px;
+        color: var(--muted);
+      }
+
+      /* ---------- steps ---------- */
+      .steps {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        flex-wrap: wrap;
+      }
+      .step-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 5px 12px 5px 6px;
+        border-radius: 999px;
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--muted);
+        font: inherit;
+        font-weight: 600;
+        font-size: 12.5px;
+        cursor: pointer;
+      }
+      .step-btn .num {
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11px;
+        font-weight: 700;
+        background: var(--bg-mute);
+        color: var(--muted);
+      }
+      .step-btn:hover:not(:disabled) {
+        color: var(--fg);
+        background: color-mix(in srgb, var(--fg) 5%, transparent);
+      }
+      .step-btn.is-active {
+        background: var(--bg);
+        border-color: var(--border);
+        color: var(--fg);
+        box-shadow: var(--shadow-sm);
+      }
+      .step-btn.is-active .num {
+        background: var(--primary);
+        color: var(--primary-fg);
+      }
+      .step-btn.is-done .num {
+        background: color-mix(in srgb, var(--c-insert) 18%, transparent);
+        color: var(--c-insert);
+      }
+      .step-btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      .step-sep {
+        display: inline-flex;
+        color: var(--muted);
+        opacity: 0.55;
+      }
+
+      /* ---------- buttons & inputs ---------- */
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        height: 32px;
+        padding: 0 12px;
+        border-radius: 8px;
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--fg);
+        font: inherit;
+        font-weight: 550;
+        font-size: 12.5px;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background 0.12s ease, border-color 0.12s ease, opacity 0.12s ease;
+      }
+      .btn:hover:not(:disabled) {
+        background: color-mix(in srgb, var(--fg) 6%, transparent);
+      }
+      .btn:focus-visible,
+      .input:focus-visible,
+      .tab:focus-visible,
+      .icon-btn:focus-visible,
+      .step-btn:focus-visible {
+        outline: 2px solid color-mix(in srgb, var(--primary) 55%, transparent);
+        outline-offset: 1px;
+      }
+      .btn:disabled {
+        opacity: 0.48;
+        cursor: not-allowed;
+      }
+      .btn--primary {
+        background: var(--primary);
+        color: var(--primary-fg);
+        box-shadow: var(--shadow-sm);
+      }
+      .btn--primary:hover:not(:disabled) {
+        background: color-mix(in srgb, var(--primary) 88%, #000);
+      }
+      .btn--ghost {
+        border-color: var(--border);
+        background: var(--bg);
+      }
+      .btn--ghost:hover:not(:disabled) {
+        background: var(--bg-soft);
+        border-color: var(--border-strong);
+      }
+      .btn--danger {
+        background: var(--error);
+        color: var(--error-fg);
+        box-shadow: var(--shadow-sm);
+      }
+      .btn--danger:hover:not(:disabled) {
+        background: color-mix(in srgb, var(--error) 88%, #000);
+      }
+      .btn--danger-text {
+        color: var(--c-delete);
+      }
+      .btn--sm {
+        height: 28px;
+        padding: 0 10px;
+        font-size: 12px;
+        border-radius: 7px;
+      }
+      .icon-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 30px;
+        height: 30px;
+        padding: 0;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--bg);
+        color: var(--fg);
+        cursor: pointer;
+        flex: none;
+      }
+      .icon-btn:hover {
+        background: var(--bg-soft);
+      }
+      .icon-btn--danger:hover {
+        color: var(--c-delete);
+        border-color: color-mix(in srgb, var(--c-delete) 40%, transparent);
+        background: var(--c-delete-bg);
+      }
+      .icon-btn--plain {
+        border-color: transparent;
+        background: transparent;
+        width: 26px;
+        height: 26px;
+      }
+      .icon-btn:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+      }
+      .input {
+        width: 100%;
+        height: 32px;
+        padding: 0 10px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--bg);
+        color: var(--fg);
+        font: inherit;
+        font-size: 12.5px;
+        min-width: 0;
+      }
+      .input:hover:not(:disabled) {
+        border-color: var(--border-strong);
+      }
+      .input:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+        background: var(--bg-soft);
+      }
+      .input--sm {
+        height: 28px;
+        padding: 0 8px;
+        font-size: 12px;
+      }
+      .input--num {
+        width: 110px;
+      }
+      select.input {
+        padding-right: 26px;
+        appearance: none;
+        -webkit-appearance: none;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8f98' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 8px center;
+        background-size: 12px;
+        text-overflow: ellipsis;
+      }
+      .checkbox {
+        width: 14px;
+        height: 14px;
+        margin: 0;
+        accent-color: var(--primary);
+        cursor: pointer;
+        flex: none;
+      }
+      .checkbox:disabled {
+        cursor: not-allowed;
+        opacity: 0.45;
+      }
+      .spinner {
+        display: inline-block;
+        width: 14px;
+        height: 14px;
+        flex: none;
+        border: 2px solid color-mix(in srgb, currentColor 25%, transparent);
+        border-top-color: currentColor;
+        border-radius: 50%;
+        animation: spin 0.7s linear infinite;
+      }
+      .spinner--xs {
+        width: 11px;
+        height: 11px;
+      }
+      .spin {
+        animation: spin 0.9s linear infinite;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      /* ---------- notices & toasts ---------- */
+      .notice {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        padding: 9px 12px;
+        border-radius: 9px;
+        font-size: 12px;
+        line-height: 1.5;
+        border: 1px solid var(--border);
+        background: var(--bg-soft);
+        color: var(--fg);
+      }
+      .notice svg {
+        flex: none;
+        margin-top: 2px;
+      }
+      .notice ul {
+        margin: 4px 0 0;
+        padding-left: 16px;
+      }
+      .notice--warn {
+        background: color-mix(in srgb, var(--c-update) 10%, transparent);
+        border-color: color-mix(in srgb, var(--c-update) 30%, transparent);
+        color: color-mix(in srgb, var(--c-update) 72%, var(--fg));
+      }
+      .notice--error {
+        background: var(--c-delete-bg);
+        border-color: color-mix(in srgb, var(--c-delete) 35%, transparent);
+        color: var(--c-delete);
+      }
+      .notice--ok {
+        background: var(--c-insert-bg);
+        border-color: color-mix(in srgb, var(--c-insert) 35%, transparent);
+        color: var(--c-insert);
+      }
+      .notice--info {
+        background: color-mix(in srgb, var(--primary) 8%, transparent);
+        border-color: color-mix(in srgb, var(--primary) 24%, transparent);
+      }
+      .toasts {
+        position: fixed;
+        right: 16px;
+        bottom: 16px;
+        z-index: 80;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        max-width: min(380px, calc(100vw - 32px));
+      }
+      .toast {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: var(--bg);
+        border: 1px solid var(--border-strong);
+        box-shadow: var(--shadow-lg);
+        font-size: 12.5px;
+        cursor: pointer;
+      }
+      .toast--error {
+        border-color: color-mix(in srgb, var(--c-delete) 45%, transparent);
+        color: var(--c-delete);
+      }
+      .toast--warn {
+        border-color: color-mix(in srgb, var(--c-update) 45%, transparent);
+        color: var(--c-update);
+      }
+      .toast--info {
+        color: var(--fg);
+      }
+
+      /* ---------- step 1: table pickers ---------- */
+      .pickers {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+        gap: 12px;
+        align-items: stretch;
+      }
+      .side-card {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        position: relative;
+        overflow: hidden;
+      }
+      .side-card::before {
+        content: "";
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: 3px;
+        background: var(--primary);
+        opacity: 0.85;
+      }
+      .side-card--target::before {
+        background: var(--c-update);
+      }
+      .side-head {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .side-tag {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        height: 30px;
+        padding: 0 8px;
+        border-radius: 8px;
+        font-size: 11.5px;
+        font-weight: 700;
+        flex: none;
+      }
+      .side-tag.is-source {
+        color: var(--primary);
+        background: color-mix(in srgb, var(--primary) 14%, transparent);
+      }
+      .side-tag.is-target {
+        color: var(--c-update);
+        background: var(--c-update-bg);
+      }
+      .side-title {
+        font-size: 13.5px;
+        font-weight: 650;
+        line-height: 1.25;
+      }
+      .side-sub {
+        font-size: 11.5px;
+        color: var(--muted);
+      }
+      .side-dialect {
+        margin-left: auto;
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--muted);
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: var(--bg-soft);
+        border: 1px solid var(--border);
+      }
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        min-width: 0;
+      }
+      .field-label {
+        font-size: 11.5px;
+        font-weight: 600;
+        color: var(--muted);
+      }
+      .field-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+        gap: 10px;
+      }
+      .side-foot {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        min-height: 18px;
+      }
+      .swap-col {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .swap-col .icon-btn {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        background: var(--bg);
+      }
+      .step-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      /* ---------- step 2: mapping ---------- */
+      .card-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 12px;
+      }
+      .card-title {
+        margin: 0;
+        font-size: 14px;
+        font-weight: 650;
+      }
+      .card-head p {
+        margin: 4px 0 0;
+        max-width: 720px;
+      }
+      .card-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex: none;
+      }
+      .map-table-wrap {
+        border: 1px solid var(--border);
+        border-radius: 9px;
+        overflow: auto;
+      }
+      .map-table {
+        width: 100%;
+        border-collapse: collapse;
+        min-width: 680px;
+      }
+      .map-table th {
+        text-align: left;
+        font-size: 11.5px;
+        font-weight: 600;
+        color: var(--muted);
+        padding: 8px 10px;
+        background: var(--bg-soft);
+        border-bottom: 1px solid var(--border);
+        white-space: nowrap;
+      }
+      .map-table td {
+        padding: 7px 10px;
+        border-top: 1px solid var(--border);
+        vertical-align: middle;
+      }
+      .map-table tr:first-child td {
+        border-top: 0;
+      }
+      .map-table .c-key {
+        width: 64px;
+        text-align: center;
+      }
+      .map-table .c-type {
+        width: 110px;
+        color: var(--muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 110px;
+      }
+      .map-table .c-arrow {
+        width: 34px;
+        color: var(--muted);
+        text-align: center;
+        padding-left: 0;
+        padding-right: 0;
+      }
+      .map-table .c-ops {
+        width: 50px;
+        text-align: right;
+      }
+      .key-toggle {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        color: var(--muted);
+      }
+      .key-toggle.is-key {
+        color: var(--c-key);
+      }
+      .options-row {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        flex-wrap: wrap;
+      }
+      .check-line {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 12.5px;
+        cursor: pointer;
+        user-select: none;
+      }
+      .inline-field {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12.5px;
+      }
+      .map-source-line {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        font-size: 12.5px;
+        color: var(--muted);
+      }
+      .chain {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        font-weight: 600;
+        font-size: 13px;
+      }
+      .chain-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 3px 9px;
+        border-radius: 8px;
+        background: var(--bg-soft);
+        border: 1px solid var(--border);
+        font-weight: 550;
+        font-size: 12px;
+      }
+      .chain-chip .tag {
+        font-size: 10.5px;
+        font-weight: 700;
+        padding: 1px 5px;
+        border-radius: 5px;
+      }
+      .chain-chip.is-source .tag {
+        color: var(--primary);
+        background: color-mix(in srgb, var(--primary) 14%, transparent);
+      }
+      .chain-chip.is-target .tag {
+        color: var(--c-update);
+        background: var(--c-update-bg);
+      }
+      .chain .arrow {
+        color: var(--muted);
+        display: inline-flex;
+      }
+
+      /* ---------- step 3: diff ---------- */
+      .diff-head-row {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 14px;
+        flex-wrap: wrap;
+      }
+      .diff-title {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        min-width: 0;
+      }
+      .tabs {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        flex-wrap: wrap;
+      }
+      .tab {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 27px;
+        padding: 0 10px;
+        border-radius: 999px;
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--fg);
+        opacity: 0.75;
+        font: inherit;
+        font-size: 12px;
+        font-weight: 550;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .tab:hover {
+        background: var(--bg-soft);
+        opacity: 1;
+      }
+      .tab.is-active {
+        background: var(--bg-mute);
+        border-color: var(--border);
+        opacity: 1;
+      }
+      .tab .count {
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+        padding: 1px 6px;
+        border-radius: 999px;
+        background: color-mix(in srgb, var(--fg) 9%, transparent);
+      }
+      .dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--dot, var(--c-same));
+        flex: none;
+      }
+      .warn-list {
+        margin: 0;
+        padding-left: 16px;
+      }
+      .toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        padding: 10px 12px;
+      }
+      .toolbar-group {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .grid-card {
+        padding: 0;
+        overflow: hidden;
+      }
+      .grid-wrap {
+        overflow: auto;
+        max-height: min(60vh, 680px);
+        min-height: 140px;
+        position: relative;
+      }
+      .grid {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+      }
+      .grid th {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        background: var(--bg-soft);
+        border-bottom: 1px solid var(--border);
+        padding: 8px 10px;
+        text-align: left;
+        font-size: 11.5px;
+        font-weight: 600;
+        color: var(--fg);
+        white-space: nowrap;
+        vertical-align: bottom;
+      }
+      .grid th.c-check,
+      .grid td.c-check {
+        width: 36px;
+        text-align: center;
+        padding-left: 8px;
+        padding-right: 4px;
+      }
+      .grid th.c-action,
+      .grid td.c-action {
+        width: 86px;
+        white-space: nowrap;
+      }
+      .grid th.c-col .col-name {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .grid th.c-col .key-ic {
+        display: inline-flex;
+        color: var(--c-key);
+      }
+      .grid th.c-col.is-key .col-name {
+        color: var(--c-key);
+      }
+      .grid th.c-col .col-src {
+        font-size: 10.5px;
+        font-weight: 500;
+        color: var(--muted);
+        margin-top: 1px;
+      }
+      .grid td {
+        padding: 6px 10px;
+        border-bottom: 1px solid var(--border);
+        vertical-align: top;
+        font-size: 12.5px;
+      }
+      .grid tbody tr:last-child td {
+        border-bottom: 0;
+      }
+      .grid tbody tr.row:hover td {
+        background-color: color-mix(in srgb, var(--fg) 3.5%, transparent);
+      }
+      .grid tbody tr.row.is-selected td.c-check {
+        box-shadow: inset 2px 0 0 var(--primary);
+      }
+      .action-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 2px 8px 2px 7px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 650;
+        white-space: nowrap;
+        color: var(--c-same);
+        background: var(--c-same-bg);
+      }
+      .action-badge .dot {
+        background: currentColor;
+        width: 6px;
+        height: 6px;
+      }
+      .action-badge--insert {
+        color: var(--c-insert);
+        background: var(--c-insert-bg);
+      }
+      .action-badge--update {
+        color: var(--c-update);
+        background: var(--c-update-bg);
+      }
+      .action-badge--delete {
+        color: var(--c-delete);
+        background: var(--c-delete-bg);
+      }
+      .cell--ins {
+        background: color-mix(in srgb, var(--c-insert) 7%, transparent);
+      }
+      .cell--del {
+        background: color-mix(in srgb, var(--c-delete) 7%, transparent);
+      }
+      .cell--upd {
+        background: color-mix(in srgb, var(--c-update) 7%, transparent);
+      }
+      .cell--key .v {
+        font-weight: 650;
+      }
+      .v {
+        display: block;
+        max-width: 330px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .cell--del .v {
+        text-decoration: line-through;
+        text-decoration-color: color-mix(in srgb, var(--c-delete) 55%, transparent);
+        opacity: 0.82;
+      }
+      .v-new {
+        display: block;
+        max-width: 330px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: var(--c-insert);
+        font-weight: 600;
+      }
+      .v-old {
+        display: block;
+        max-width: 330px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: var(--c-delete);
+        opacity: 0.78;
+        text-decoration: line-through;
+        font-size: 11.5px;
+      }
+      .v--null {
+        color: var(--muted);
+        font-style: italic;
+        font-weight: 400;
+      }
+      .cell--del .v--null {
+        text-decoration: none;
+      }
+      .v--blob {
+        color: var(--muted);
+        font-family: var(--mono);
+        font-size: 11.5px;
+      }
+      .grid-empty {
+        padding: 28px 16px;
+        text-align: center;
+      }
+      .pager {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        padding: 9px 12px;
+        border-top: 1px solid var(--border);
+        background: var(--bg-soft);
+      }
+      .pager-right {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .pager .input--sm {
+        width: auto;
+        height: 26px;
+        font-size: 11.5px;
+      }
+      .same-state {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        text-align: center;
+        padding: 40px 20px;
+      }
+      .same-state .circle {
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--c-insert-bg);
+        color: var(--c-insert);
+      }
+      .same-state h3 {
+        margin: 4px 0 0;
+        font-size: 15px;
+        font-weight: 650;
+      }
+      .same-state p {
+        margin: 0;
+        max-width: 460px;
+      }
+      .same-state .row-actions {
+        display: flex;
+        gap: 8px;
+        margin-top: 8px;
+        flex-wrap: wrap;
+        justify-content: center;
+      }
+
+      /* ---------- report ---------- */
+      .report {
+        border-left: 3px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .report--ok {
+        border-left-color: var(--c-insert);
+      }
+      .report--warn {
+        border-left-color: var(--c-update);
+      }
+      .report--error {
+        border-left-color: var(--c-delete);
+      }
+      .report-head {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .report-icon {
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: none;
+      }
+      .report--ok .report-icon {
+        background: var(--c-insert-bg);
+        color: var(--c-insert);
+      }
+      .report--warn .report-icon {
+        background: var(--c-update-bg);
+        color: var(--c-update);
+      }
+      .report--error .report-icon {
+        background: var(--c-delete-bg);
+        color: var(--c-delete);
+      }
+      .report-title {
+        font-size: 13.5px;
+        font-weight: 650;
+      }
+      .report-stats {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        flex-wrap: wrap;
+        font-size: 12.5px;
+      }
+      .report-stats b {
+        font-variant-numeric: tabular-nums;
+      }
+      .stat-ok {
+        color: var(--c-insert);
+      }
+      .stat-bad {
+        color: var(--c-delete);
+      }
+      .err-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .err-item {
+        border: 1px solid color-mix(in srgb, var(--c-delete) 25%, transparent);
+        background: color-mix(in srgb, var(--c-delete) 5%, transparent);
+        border-radius: 9px;
+        padding: 9px 11px;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+      .err-head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        font-size: 12px;
+      }
+      .err-index {
+        font-weight: 650;
+        font-size: 12px;
+      }
+      .err-msg {
+        color: var(--c-delete);
+        font-size: 12px;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .err-sql {
+        margin: 0;
+        padding: 7px 9px;
+        border-radius: 7px;
+        background: var(--bg-soft);
+        border: 1px solid var(--border);
+        font-family: var(--mono);
+        font-size: 11.5px;
+        line-height: 1.5;
+        overflow: auto;
+        max-height: 120px;
+        white-space: pre-wrap;
+        word-break: break-all;
+        color: var(--fg);
+      }
+
+      /* ---------- empty state ---------- */
+      .empty-state {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        text-align: center;
+        padding: 46px 24px;
+      }
+      .empty-state .badge-circle {
+        width: 46px;
+        height: 46px;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: color-mix(in srgb, var(--primary) 12%, transparent);
+        color: var(--primary);
+      }
+      .empty-state h2 {
+        margin: 2px 0 0;
+        font-size: 15px;
+        font-weight: 650;
+      }
+      .empty-state p {
+        margin: 0;
+        max-width: 520px;
+      }
+
+      /* ---------- modals ---------- */
+      .backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 70;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background: rgba(9, 12, 24, 0.46);
+        backdrop-filter: blur(2px);
+      }
+      .modal {
+        width: min(520px, 100%);
+        max-height: calc(100vh - 48px);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        background: var(--bg);
+        border: 1px solid var(--border-strong);
+        border-radius: 14px;
+        box-shadow: var(--shadow-lg);
+      }
+      .modal--lg {
+        width: min(900px, 100%);
+      }
+      .modal-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 13px 16px;
+        border-bottom: 1px solid var(--border);
+      }
+      .modal-head h2 {
+        margin: 0;
+        font-size: 14.5px;
+        font-weight: 650;
+      }
+      .modal-body {
+        padding: 16px;
+        overflow: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        min-height: 0;
+      }
+      .modal-foot {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 11px 16px;
+        border-top: 1px solid var(--border);
+        background: var(--bg-soft);
+        flex-wrap: wrap;
+      }
+      .modal-loading {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 24px 4px;
+        color: var(--muted);
+      }
+      pre.sql {
+        margin: 0;
+        padding: 13px 14px;
+        border-radius: 10px;
+        background: var(--bg-soft);
+        border: 1px solid var(--border);
+        font-family: var(--mono);
+        font-size: 12px;
+        line-height: 1.65;
+        overflow: auto;
+        max-height: 46vh;
+        white-space: pre;
+        tab-size: 2;
+        color: var(--fg);
+      }
+      .confirm-lead {
+        margin: 0;
+        font-size: 13px;
+        line-height: 1.55;
+      }
+      .confirm-chips {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .chip--delete {
+        color: var(--c-delete);
+        background: var(--c-delete-bg);
+      }
+      .chip--update {
+        color: var(--c-update);
+        background: var(--c-update-bg);
+      }
+      .chip--insert {
+        color: var(--c-insert);
+        background: var(--c-insert-bg);
+      }
+      .progress-line {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 13px;
+        font-weight: 550;
+      }
+      .progress {
+        height: 8px;
+        border-radius: 999px;
+        background: var(--bg-mute);
+        overflow: hidden;
+      }
+      .progress-bar {
+        height: 100%;
+        border-radius: inherit;
+        background: var(--primary);
+        transition: width 0.2s ease;
+      }
+
+      @media (max-width: 820px) {
+        .pickers {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .swap-col .icon-btn {
+          transform: rotate(90deg);
+        }
+        .page {
+          padding: 12px 12px 24px;
+        }
+        .topbar {
+          padding: 10px 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="modal-root"></div>
+    <div id="toast-root"></div>
+
+    <script>
+      (() => {
+        "use strict";
+
+        // ------------------------------------------------------------------
+        // i18n
+        // ------------------------------------------------------------------
+        const DICT = {
+          zh: {
+            appName: "数据同步",
+            appSub: "DBX Data Sync",
+            refresh: "刷新连接",
+            connectedPill: "已打开 {n} 个连接",
+            noConnPill: "未打开任何连接",
+            step1: "选择表",
+            step2: "列映射与选项",
+            step3: "差异与执行",
+            connecting: "正在加载…",
+            emptyTitle: "还没有已打开的数据库连接",
+            emptyBody:
+              "数据同步会复用你在 DBX 中打开的插件连接。请先在 DBX 中连接一个由本插件创建的 MySQL、PostgreSQL 或 SQLite 连接，然后回到这里刷新。",
+            emptyAction: "刷新连接",
+            source: "源表",
+            target: "目标表",
+            sourceSub: "读取数据",
+            targetSub: "写入数据",
+            srcTag: "源",
+            dstTag: "目标",
+            connection: "连接",
+            namespace: "数据库 / 模式",
+            table: "表",
+            filter: "过滤条件（WHERE，可选）",
+            filterPh: "如 status = 1",
+            pickConnection: "请选择连接…",
+            pickNamespace: "请选择…",
+            pickTable: "请选择表…",
+            noTables: "该数据库中没有表或视图",
+            metaInfo: "{cols} 列 · 主键：{pk}",
+            metaNoPk: "无",
+            metaNone: "尚未选择表",
+            swapTitle: "交换源表与目标表",
+            next: "下一步：列映射",
+            nextDisabled: "请先为源表和目标表选择表",
+            back: "上一步",
+            mapTitle: "列映射与匹配键",
+            mapHint:
+              "为每一对列指定源列与目标列。勾选“匹配键”的列用于在两表之间定位同一行，通常选择主键或唯一键。",
+            autoMap: "自动匹配",
+            addPair: "添加列映射",
+            remove: "删除映射",
+            colKey: "匹配键",
+            colSource: "源列",
+            colTarget: "目标列",
+            colType: "类型",
+            keySummary: "匹配键列：{n} 个",
+            pickColumn: "未映射",
+            mapEmpty: "还没有列映射。点击“自动匹配”按同名列生成映射，或手动添加。",
+            unmappedSource: "以下源列尚未映射，将被忽略：{list}",
+            optTitle: "比较选项",
+            optTrim: "忽略尾随空格",
+            optCase: "忽略大小写",
+            optNull: "NULL 视为空字符串",
+            optMaxRows: "最大读取行数",
+            optMaxRowsHint: "单表超过该行数时停止比对（1 ~ 1,000,000），大表可配合过滤条件使用。",
+            optFilterHint: "过滤条件分别作用于源表和目标表的查询（SQL WHERE 语法，不含 WHERE 关键字）。",
+            compare: "开始比对",
+            comparing: "正在比对…",
+            errIncompletePair: "第 {row} 行：请同时选择源列和目标列。",
+            errDupSource: "源列“{name}”被映射了多次。",
+            errDupTarget: "目标列“{name}”被映射了多次。",
+            errNoKey: "请至少勾选一个“匹配键”列。",
+            errNoPairs: "请至少添加一列映射。",
+            errBadMaxRows: "最大读取行数必须在 1 到 1,000,000 之间。",
+            diffTitle: "差异结果",
+            diffStats: "源表 {s} 行 · 目标表 {t} 行 · 耗时 {ms} ms",
+            tabAll: "全部",
+            tabDiff: "仅差异",
+            tabSelected: "已选",
+            actInsert: "新增",
+            actUpdate: "更新",
+            actDelete: "删除",
+            actSame: "相同",
+            selAll: "全选",
+            selNone: "全不选",
+            selDeletes: "勾选全部删除",
+            actPreview: "预览 SQL",
+            actExecute: "执行同步",
+            actExecuteN: "执行同步（{n}）",
+            actRedo: "重新比对",
+            actDiscard: "丢弃结果",
+            actBackMap: "返回修改",
+            colAction: "操作",
+            colSelect: "选择行",
+            colTypeTitle: "源类型：{s} · 目标类型：{t}",
+            btnPrev: "上一页",
+            btnNext: "下一页",
+            rangeInfo: "第 {from}–{to} 条，共 {total} 条",
+            pageSize: "{n} 条/页",
+            gridEmptyFilter: "当前筛选条件下没有记录。",
+            sameTitle: "两张表的数据完全一致",
+            sameBody: "没有发现需要同步的差异，无需执行任何语句。",
+            warnTitle: "注意事项",
+            reportOk: "同步成功",
+            reportPartial: "部分语句执行失败",
+            reportRolledBack: "执行失败，事务已回滚",
+            reportFail: "执行失败",
+            reportStats: "共 {total} 条语句 · 成功 {executed} · 失败 {failed} · 耗时 {ms} ms",
+            reportRolledNote: "所有更改已回滚，目标表保持同步前的状态。",
+            reportContinueNote: "执行成功的语句已提交，失败语句未生效。",
+            reportErrors: "错误列表",
+            reportTruncated: "仅显示前 {n} 条错误。",
+            errIndex: "语句 #{index}",
+            errKey: "键：{key}",
+            reportCollapse: "收起报告",
+            reportExpand: "展开报告",
+            reportRecompare: "重新比对",
+            previewTitle: "同步 SQL 预览",
+            previewInfo: "目标表 {table} · {dialect} · 共 {total} 条语句",
+            previewTrunc: "仅预览前 {shown} 条语句（共 {total} 条），执行时仍会执行全部已勾选的语句。",
+            previewCopy: "复制 SQL",
+            previewCopied: "已复制",
+            previewClose: "关闭",
+            previewEmpty: "当前没有勾选任何可同步的差异。",
+            previewRunning: "正在生成 SQL…",
+            confirmTitle: "确认执行同步",
+            confirmLead: "即将在 {table}（连接：{conn}）上执行 {total} 条语句：",
+            confirmDel: "删除 {n} 行",
+            confirmUpd: "更新 {n} 行",
+            confirmIns: "新增 {n} 行",
+            confirmTx: "所有语句在同一个事务中执行；任意一条失败都会回滚全部更改。",
+            confirmContinue: "某条语句失败时继续执行其余语句（逐条保存点，已成功的语句会提交）",
+            confirmCancel: "取消",
+            confirmRun: "确认执行",
+            confirmRunning: "正在执行… {done} / {total}",
+            toastCopyFail: "复制失败，请手动选择 SQL 文本复制。",
+            toastConnLost: "有连接已关闭，相关的选择或比对结果已失效。",
+            errPrefix: "出错：",
+            modalClose: "关闭",
+            unknownError: "未知错误",
+            valueNull: "NULL",
+            valueBlob: "BLOB（{n} 字节）",
+            cellTitle: "源：{s}\n目标：{t}",
+            fatalNoHost: "无法连接到 DBX 宿主。请从 DBX 中打开此工作台。",
+            fatalNoBridge: "此页面需要在 DBX 中打开。",
+          },
+          en: {
+            appName: "Data Sync",
+            appSub: "DBX Data Sync",
+            refresh: "Refresh connections",
+            connectedPill: "{n} open connection(s)",
+            noConnPill: "No open connections",
+            step1: "Select tables",
+            step2: "Mapping & options",
+            step3: "Diff & execute",
+            connecting: "Loading…",
+            emptyTitle: "No database connection is open yet",
+            emptyBody:
+              "Data Sync reuses plugin connections that are open in DBX. Open and connect a MySQL, PostgreSQL or SQLite connection created with this plugin in DBX, then come back and refresh.",
+            emptyAction: "Refresh connections",
+            source: "Source table",
+            target: "Target table",
+            sourceSub: "Read data from",
+            targetSub: "Write data to",
+            srcTag: "SRC",
+            dstTag: "DST",
+            connection: "Connection",
+            namespace: "Database / schema",
+            table: "Table",
+            filter: "Filter (WHERE, optional)",
+            filterPh: "e.g. status = 1",
+            pickConnection: "Select a connection…",
+            pickNamespace: "Select…",
+            pickTable: "Select a table…",
+            noTables: "No tables or views in this database",
+            metaInfo: "{cols} columns · primary key: {pk}",
+            metaNoPk: "none",
+            metaNone: "No table selected",
+            swapTitle: "Swap source and target",
+            next: "Next: column mapping",
+            nextDisabled: "Pick a table on both sides first",
+            back: "Back",
+            mapTitle: "Column mapping & match key",
+            mapHint:
+              "Choose the source and target column for each pair. Columns marked as match key identify the same row in both tables — usually the primary key or a unique key.",
+            autoMap: "Auto match",
+            addPair: "Add column pair",
+            remove: "Remove pair",
+            colKey: "Key",
+            colSource: "Source column",
+            colTarget: "Target column",
+            colType: "Type",
+            keySummary: "Match key columns: {n}",
+            pickColumn: "Not mapped",
+            mapEmpty: "No column pairs yet. Use Auto match to pair columns with the same name, or add a pair manually.",
+            unmappedSource: "Unmapped source columns will be ignored: {list}",
+            optTitle: "Comparison options",
+            optTrim: "Ignore trailing spaces",
+            optCase: "Ignore letter case",
+            optNull: "Treat NULL as empty string",
+            optMaxRows: "Max rows to read",
+            optMaxRowsHint:
+              "Comparison stops when a table exceeds this limit (1 – 1,000,000). Combine with filters for large tables.",
+            optFilterHint:
+              "Filters run against the source and target queries separately (SQL WHERE syntax, without the WHERE keyword).",
+            compare: "Start comparison",
+            comparing: "Comparing…",
+            errIncompletePair: "Row {row}: choose both a source and a target column.",
+            errDupSource: 'Source column "{name}" is mapped more than once.',
+            errDupTarget: 'Target column "{name}" is mapped more than once.',
+            errNoKey: "Select at least one match key column.",
+            errNoPairs: "Add at least one column pair.",
+            errBadMaxRows: "Max rows must be between 1 and 1,000,000.",
+            diffTitle: "Comparison result",
+            diffStats: "Source {s} rows · Target {t} rows · {ms} ms",
+            tabAll: "All",
+            tabDiff: "Differences",
+            tabSelected: "Selected",
+            actInsert: "Insert",
+            actUpdate: "Update",
+            actDelete: "Delete",
+            actSame: "Same",
+            selAll: "Select all",
+            selNone: "Select none",
+            selDeletes: "Select all deletes",
+            actPreview: "Preview SQL",
+            actExecute: "Execute sync",
+            actExecuteN: "Execute sync ({n})",
+            actRedo: "Compare again",
+            actDiscard: "Discard result",
+            actBackMap: "Edit mapping",
+            colAction: "Action",
+            colSelect: "Select row",
+            colTypeTitle: "Source type: {s} · Target type: {t}",
+            btnPrev: "Previous",
+            btnNext: "Next",
+            rangeInfo: "{from}–{to} of {total}",
+            pageSize: "{n} / page",
+            gridEmptyFilter: "No rows match the current filter.",
+            sameTitle: "The two tables match",
+            sameBody: "No differences were found — there is nothing to synchronize.",
+            warnTitle: "Notes",
+            reportOk: "Sync completed",
+            reportPartial: "Sync completed with failed statements",
+            reportRolledBack: "Sync failed — transaction rolled back",
+            reportFail: "Sync failed",
+            reportStats: "{total} statements · {executed} succeeded · {failed} failed · {ms} ms",
+            reportRolledNote: "All changes were rolled back; the target table is unchanged.",
+            reportContinueNote: "Successful statements were committed; failed statements had no effect.",
+            reportErrors: "Errors",
+            reportTruncated: "Showing the first {n} errors only.",
+            errIndex: "Statement #{index}",
+            errKey: "Key: {key}",
+            reportCollapse: "Hide report",
+            reportExpand: "Show report",
+            reportRecompare: "Compare again",
+            previewTitle: "Sync SQL preview",
+            previewInfo: "Target {table} · {dialect} · {total} statements",
+            previewTrunc:
+              "Showing the first {shown} of {total} statements. Execution still runs every selected statement.",
+            previewCopy: "Copy SQL",
+            previewCopied: "Copied",
+            previewClose: "Close",
+            previewEmpty: "No differences are selected.",
+            previewRunning: "Generating SQL…",
+            confirmTitle: "Confirm sync",
+            confirmLead: "Run {total} statement(s) against {table} (connection: {conn}):",
+            confirmDel: "Delete {n} row(s)",
+            confirmUpd: "Update {n} row(s)",
+            confirmIns: "Insert {n} row(s)",
+            confirmTx: "All statements run in a single transaction. If any statement fails, every change is rolled back.",
+            confirmContinue:
+              "Keep going after a failed statement (savepoint per statement; successful statements are committed)",
+            confirmCancel: "Cancel",
+            confirmRun: "Run sync",
+            confirmRunning: "Executing… {done} / {total}",
+            toastCopyFail: "Copy failed — select the SQL text and copy it manually.",
+            toastConnLost: "A connection was closed; the affected selection or comparison is no longer valid.",
+            errPrefix: "Error: ",
+            modalClose: "Close",
+            unknownError: "Unknown error",
+            valueNull: "NULL",
+            valueBlob: "BLOB ({n} bytes)",
+            cellTitle: "Source: {s}\nTarget: {t}",
+            fatalNoHost: "Could not reach the DBX host. Open this workbench from DBX.",
+            fatalNoBridge: "This page must be opened inside DBX.",
+          },
+        };
+
+        const ACTION_KEYS = { insert: "actInsert", update: "actUpdate", delete: "actDelete", same: "actSame" };
+        const ACTION_COLORS = { insert: "var(--c-insert)", update: "var(--c-update)", delete: "var(--c-delete)", same: "var(--c-same)" };
+        const PAGE_SIZES = [50, 100, 200, 500];
+
+        // ------------------------------------------------------------------
+        // icons
+        // ------------------------------------------------------------------
+        const SVG_ATTRS = 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"';
+        const ICON = {
+          refresh:
+            '<svg viewBox="0 0 24 24" width="14" height="14" ' +
+            SVG_ATTRS +
+            '><path d="M20 11a8 8 0 1 0-2.4 6.4"/><path d="M20 4v7h-7"/></svg>',
+          swap:
+            '<svg viewBox="0 0 24 24" width="16" height="16" ' +
+            SVG_ATTRS +
+            '><path d="M7 4 3 8l4 4"/><path d="M3 8h14"/><path d="m17 20 4-4-4-4"/><path d="M21 16H7"/></svg>',
+          key:
+            '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="3.5"/><path d="m10 13 8-8 2 2-1.5 1.5L20 10l-2 2-1.5-1.5L13 14"/></svg>',
+          trash:
+            '<svg viewBox="0 0 24 24" width="14" height="14" ' +
+            SVG_ATTRS +
+            '><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="m6 7 1 13h10l1-13"/></svg>',
+          plus:
+            '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+          wand:
+            '<svg viewBox="0 0 24 24" width="14" height="14" ' +
+            SVG_ATTRS +
+            '><path d="m4 20 11-11"/><path d="m13 5 1.2 2.8L17 9l-2.8 1.2L13 13l-1.2-2.8L9 9l2.8-1.2z"/><path d="M19 3v3M17.5 4.5h3"/></svg>',
+          play: '<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M7 4.5v15l12-7.5z"/></svg>',
+          eye:
+            '<svg viewBox="0 0 24 24" width="14" height="14" ' +
+            SVG_ATTRS +
+            '><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/></svg>',
+          x:
+            '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+          copy:
+            '<svg viewBox="0 0 24 24" width="14" height="14" ' +
+            SVG_ATTRS +
+            '><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>',
+          check:
+            '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7"/></svg>',
+          alert:
+            '<svg viewBox="0 0 24 24" width="14" height="14" ' +
+            SVG_ATTRS +
+            '><path d="M12 4 2.5 20h19z"/><path d="M12 10v4M12 17.2v.1"/></svg>',
+          arrow:
+            '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+          db:
+            '<svg viewBox="0 0 24 24" width="22" height="22" ' +
+            SVG_ATTRS +
+            '><ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6"/><path d="M4.5 12v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/></svg>',
+          logo:
+            '<svg class="brand-logo" viewBox="0 0 48 48" width="30" height="30" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6366f1"/><stop offset="1" stop-color="#0ea5e9"/></linearGradient></defs><rect width="48" height="48" rx="12" fill="url(#brandGrad)"/><ellipse cx="18" cy="14" rx="9.5" ry="3.8" fill="none" stroke="#fff" stroke-width="2.2"/><path d="M8.5 14v7.5c0 2.1 4.3 3.8 9.5 3.8s9.5-1.7 9.5-3.8V14" fill="none" stroke="#fff" stroke-width="2.2"/><path d="M8.5 21.5V30c0 2.1 4.3 3.8 9.5 3.8 1.1 0 2.2-.1 3.2-.3" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path d="M29.5 25h10m0 0-3.4-3.4M39.5 25l-3.4 3.4" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M39.5 35h-10m0 0 3.4-3.4M29.5 35l3.4 3.4" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+        };
+
+        // ------------------------------------------------------------------
+        // state
+        // ------------------------------------------------------------------
+        function emptySide() {
+          return {
+            connectionId: "",
+            namespace: "",
+            nsKind: "database",
+            table: "",
+            filter: "",
+            namespaces: [],
+            tables: [],
+            meta: null,
+            token: 0,
+            loading: false,
+          };
+        }
+
+        function defaultPage(limit) {
+          return {
+            filter: "all",
+            offset: 0,
+            limit: limit || 100,
+            total: 0,
+            rows: [],
+            selectedCount: 0,
+            selectedByAction: { insert: 0, update: 0, delete: 0, total: 0 },
+            counts: null,
+          };
+        }
+
+        const state = {
+          booted: false,
+          fatal: "",
+          lang: "zh",
+          locale: "zh-CN",
+          connections: [],
+          connectionsError: "",
+          connectionsLoading: false,
+          autoPicked: false,
+          step: 1,
+          source: emptySide(),
+          target: emptySide(),
+          pairs: [],
+          options: { trimSpaces: false, ignoreCase: false, nullEqualsEmpty: false, maxRows: 100000 },
+          mappingError: "",
+          busy: "",
+          error: "",
+          diff: null,
+          diffScope: null,
+          page: defaultPage(100),
+          preview: null,
+          previewLoading: false,
+          copiedAt: 0,
+          confirmOpen: false,
+          continueOnError: false,
+          executing: null,
+          report: null,
+          reportCollapsed: false,
+          toasts: [],
+        };
+
+        // ------------------------------------------------------------------
+        // small helpers
+        // ------------------------------------------------------------------
+        const ESC_MAP = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+        function esc(value) {
+          return String(value === null || value === undefined ? "" : value).replace(/[&<>"']/g, (ch) => ESC_MAP[ch]);
+        }
+        function t(key, vars) {
+          const table = DICT[state.lang] || DICT.en;
+          let text = table[key];
+          if (text === undefined) text = DICT.en[key];
+          if (text === undefined) text = key;
+          if (vars) {
+            for (const name of Object.keys(vars)) {
+              text = text.split("{" + name + "}").join(String(vars[name]));
+            }
+          }
+          return text;
+        }
+        function langFromLocale(locale) {
+          return String(locale || "").toLowerCase().startsWith("zh") ? "zh" : "en";
+        }
+        function errorText(err) {
+          if (!err) return t("unknownError");
+          if (typeof err === "string") return err;
+          return err.message || t("unknownError");
+        }
+        function baseName(path) {
+          const text = String(path || "");
+          const parts = text.split(/[\\/]/);
+          return parts[parts.length - 1] || text;
+        }
+        function selectedConn(id) {
+          for (const c of state.connections) if (c.id === id) return c;
+          return null;
+        }
+        function connectionLabel(c) {
+          const db = c.dialect === "sqlite" ? baseName(c.database) : c.database || "";
+          return c.name + " · " + c.dialect + (db ? " · " + db : "");
+        }
+        function shortTable(side) {
+          const s = state[side];
+          return (s.namespace ? s.namespace + "." : "") + s.table;
+        }
+        function scopeTableLabel(side) {
+          const scope = state.diffScope && state.diffScope[side];
+          const s = state[side];
+          const connId = (scope && scope.connectionId) || s.connectionId;
+          const conn = selectedConn(connId);
+          const ns = (scope && scope.namespace) || s.namespace || "";
+          const table = (scope && scope.table) || s.table || "";
+          return (conn ? conn.name : connId) + " · " + (ns ? ns + "." : "") + table;
+        }
+
+        // ------------------------------------------------------------------
+        // RPC
+        // ------------------------------------------------------------------
+        async function rpc(method, params) {
+          const bridge = window.dbxPlugin;
+          if (!bridge || typeof bridge.invoke !== "function") throw new Error(t("fatalNoBridge"));
+          const result = await bridge.invoke(method, params || {});
+          return result || {};
+        }
+
+        // ------------------------------------------------------------------
+        // toasts
+        // ------------------------------------------------------------------
+        let toastSeq = 0;
+        function renderToasts() {
+          if (!state.toasts.length) return "";
+          return (
+            '<div class="toasts">' +
+            state.toasts
+              .map(
+                (item) =>
+                  '<div class="toast toast--' +
+                  esc(item.kind) +
+                  '" data-toast-id="' +
+                  item.id +
+                  '" role="status">' +
+                  (item.kind === "error" || item.kind === "warn" ? ICON.alert : "") +
+                  "<div>" +
+                  esc(item.text) +
+                  "</div></div>",
+              )
+              .join("") +
+            "</div>"
+          );
+        }
+        function renderToastOnly() {
+          const root = document.getElementById("toast-root");
+          if (root) root.innerHTML = renderToasts();
+        }
+        function toast(text, kind) {
+          const id = ++toastSeq;
+          state.toasts.push({ id: id, text: String(text), kind: kind || "info" });
+          if (state.toasts.length > 4) state.toasts.shift();
+          renderToastOnly();
+          setTimeout(() => {
+            const index = state.toasts.findIndex((item) => item.id === id);
+            if (index >= 0) {
+              state.toasts.splice(index, 1);
+              renderToastOnly();
+            }
+          }, 5200);
+        }
+
+        // ------------------------------------------------------------------
+        // diff lifecycle helpers
+        // ------------------------------------------------------------------
+        function dropDiffQuietly() {
+          if (!state.diff) return;
+          const id = state.diff.diffId;
+          rpc("sync/discard", { diffId: id }).catch(() => {});
+          state.diff = null;
+          state.diffScope = null;
+          state.report = null;
+          state.executed = false;
+          state.page = defaultPage(state.page.limit);
+        }
+        function invalidateDiff() {
+          dropDiffQuietly();
+          state.pairs = [];
+          state.mappingError = "";
+        }
+        function resetSide(side) {
+          const fresh = emptySide();
+          const current = state[side];
+          fresh.token = current.token + 1;
+          state[side] = fresh;
+        }
+        function canProceed() {
+          const s = state.source;
+          const d = state.target;
+          return !!(s.connectionId && s.table && s.meta && d.connectionId && d.table && d.meta);
+        }
+        function normalizeStep() {
+          if (!state.connections.length && state.step > 1) state.step = 1;
+          if (state.step === 3 && !state.diff) state.step = state.source.meta && state.target.meta ? 2 : 1;
+          if (state.step === 2 && !(state.source.meta && state.target.meta)) state.step = 1;
+        }
+
+        // ------------------------------------------------------------------
+        // column mapping helpers
+        // ------------------------------------------------------------------
+        function findColumn(meta, name) {
+          if (!meta) return null;
+          for (const col of meta.columns) if (col.name === name) return col;
+          return null;
+        }
+        function buildAutoPairs(sourceMeta, targetMeta) {
+          const pairs = [];
+          const used = new Set();
+          const srcCols = sourceMeta.columns || [];
+          const tgtCols = targetMeta.columns || [];
+          for (const sc of srcCols) {
+            const match = tgtCols.find((tc) => tc.name === sc.name && !used.has(tc.name));
+            if (match) {
+              used.add(match.name);
+              pairs.push({ source: sc.name, target: match.name, key: false });
+            }
+          }
+          for (const sc of srcCols) {
+            if (pairs.some((p) => p.source === sc.name)) continue;
+            const matches = tgtCols.filter((tc) => !used.has(tc.name) && tc.name.toLowerCase() === sc.name.toLowerCase());
+            if (matches.length === 1) {
+              used.add(matches[0].name);
+              pairs.push({ source: sc.name, target: matches[0].name, key: false });
+            }
+          }
+          const pk = new Set(sourceMeta.primaryKey || []);
+          for (const p of pairs) if (pk.has(p.source)) p.key = true;
+          return pairs;
+        }
+        function refreshPairsFromMeta() {
+          const sm = state.source.meta;
+          const tm = state.target.meta;
+          if (!sm || !tm) {
+            state.pairs = [];
+            return;
+          }
+          state.pairs = buildAutoPairs(sm, tm);
+          state.mappingError = "";
+        }
+        function validateMapping() {
+          if (!state.pairs.length) return t("errNoPairs");
+          const seenS = new Set();
+          const seenT = new Set();
+          for (let i = 0; i < state.pairs.length; i++) {
+            const p = state.pairs[i];
+            if (!p.source || !p.target) return t("errIncompletePair", { row: i + 1 });
+            if (seenS.has(p.source)) return t("errDupSource", { name: p.source });
+            if (seenT.has(p.target)) return t("errDupTarget", { name: p.target });
+            seenS.add(p.source);
+            seenT.add(p.target);
+          }
+          if (!state.pairs.some((p) => p.key)) return t("errNoKey");
+          const maxRows = Number(state.options.maxRows);
+          if (!isFinite(maxRows) || maxRows < 1 || maxRows > 1000000) return t("errBadMaxRows");
+          return "";
+        }
+
+        // ------------------------------------------------------------------
+        // data loading
+        // ------------------------------------------------------------------
+        async function refreshConnections(manual) {
+          state.connectionsLoading = true;
+          if (manual) render();
+          try {
+            const res = await rpc("sync/connections");
+            state.connections = Array.isArray(res.connections) ? res.connections : [];
+            state.connectionsError = "";
+            reconcileConnections();
+          } catch (err) {
+            state.connectionsError = errorText(err);
+            if (manual) toast(errorText(err), "error");
+          } finally {
+            state.connectionsLoading = false;
+            state.booted = true;
+          }
+          if (!state.connections.length) state.autoPicked = false;
+          if (!state.autoPicked && state.connections.length && !state.source.connectionId && !state.target.connectionId) {
+            state.autoPicked = true;
+            const first = state.connections[0];
+            const second = state.connections.find((c) => c.id !== first.id) || first;
+            await onConnectionChange("source", first.id, true);
+            if (!state.target.connectionId) await onConnectionChange("target", second.id, true);
+          }
+          render();
+        }
+
+        function reconcileConnections() {
+          const ids = new Set(state.connections.map((c) => c.id));
+          let lost = false;
+          for (const side of ["source", "target"]) {
+            if (state[side].connectionId && !ids.has(state[side].connectionId)) {
+              resetSide(side);
+              lost = true;
+            }
+          }
+          if (lost) {
+            state.pairs = [];
+            state.mappingError = "";
+          }
+          if (state.diff && state.diffScope) {
+            const alive =
+              ids.has(state.diffScope.target.connectionId) && ids.has(state.diffScope.source.connectionId);
+            if (!alive) {
+              const id = state.diff.diffId;
+              state.diff = null;
+              state.diffScope = null;
+              state.report = null;
+              state.executed = false;
+              state.page = defaultPage(state.page.limit);
+              state.step = 1;
+              rpc("sync/discard", { diffId: id }).catch(() => {});
+              toast(t("toastConnLost"), "warn");
+            }
+          }
+        }
+
+        async function onConnectionChange(side, connectionId, skipInvalidate) {
+          const s = state[side];
+          const token = ++s.token;
+          if (!skipInvalidate) invalidateDiff();
+          s.connectionId = connectionId || "";
+          s.namespace = "";
+          s.namespaces = [];
+          s.tables = [];
+          s.table = "";
+          s.meta = null;
+          s.filter = "";
+          s.nsKind = "database";
+          s.loading = !!connectionId;
+          if (!skipInvalidate) render();
+          try {
+            if (!connectionId) {
+              refreshPairsFromMeta();
+              return;
+            }
+            const nsRes = await rpc("sync/namespaces", { connectionId: connectionId });
+            if (token !== s.token) return;
+            s.namespaces = Array.isArray(nsRes.items) ? nsRes.items : [];
+            s.nsKind = nsRes.kind || "database";
+            s.namespace = nsRes.default || s.namespaces[0] || "";
+            if (s.namespace) {
+              const tablesRes = await rpc("sync/tables", { connectionId: connectionId, namespace: s.namespace });
+              if (token !== s.token) return;
+              s.tables = Array.isArray(tablesRes.tables) ? tablesRes.tables : [];
+              if (s.tables.length) {
+                s.table = s.tables[0].name;
+                const meta = await rpc("sync/table_meta", {
+                  connectionId: connectionId,
+                  namespace: s.namespace,
+                  table: s.table,
+                });
+                if (token !== s.token) return;
+                s.meta = meta;
+              }
+            }
+            if (token === s.token) refreshPairsFromMeta();
+          } catch (err) {
+            if (token === s.token) toast(errorText(err), "error");
+          } finally {
+            if (token === s.token) {
+              s.loading = false;
+              render();
+            }
+          }
+        }
+
+        async function onNamespaceChange(side, namespace) {
+          const s = state[side];
+          const token = ++s.token;
+          invalidateDiff();
+          s.namespace = namespace || "";
+          s.tables = [];
+          s.table = "";
+          s.meta = null;
+          s.loading = !!namespace;
+          render();
+          try {
+            if (!namespace) {
+              refreshPairsFromMeta();
+              return;
+            }
+            const tablesRes = await rpc("sync/tables", { connectionId: s.connectionId, namespace: s.namespace });
+            if (token !== s.token) return;
+            s.tables = Array.isArray(tablesRes.tables) ? tablesRes.tables : [];
+            if (s.tables.length) {
+              s.table = s.tables[0].name;
+              const meta = await rpc("sync/table_meta", {
+                connectionId: s.connectionId,
+                namespace: s.namespace,
+                table: s.table,
+              });
+              if (token !== s.token) return;
+              s.meta = meta;
+            }
+            if (token === s.token) refreshPairsFromMeta();
+          } catch (err) {
+            if (token === s.token) toast(errorText(err), "error");
+          } finally {
+            if (token === s.token) {
+              s.loading = false;
+              render();
+            }
+          }
+        }
+
+        async function onTableChange(side, table) {
+          const s = state[side];
+          const token = ++s.token;
+          invalidateDiff();
+          s.table = table || "";
+          s.meta = null;
+          s.loading = !!table;
+          render();
+          try {
+            if (table) {
+              const meta = await rpc("sync/table_meta", {
+                connectionId: s.connectionId,
+                namespace: s.namespace,
+                table: table,
+              });
+              if (token !== s.token) return;
+              s.meta = meta;
+            }
+            if (token === s.token) refreshPairsFromMeta();
+          } catch (err) {
+            if (token === s.token) toast(errorText(err), "error");
+          } finally {
+            if (token === s.token) {
+              s.loading = false;
+              render();
+            }
+          }
+        }
+
+        function swapSides() {
+          if (state.busy) return;
+          // The diff and mapping stay coherent only if the selection is not edited mid-compare.
+          dropDiffQuietly();
+          const temp = state.source;
+          state.source = state.target;
+          state.target = temp;
+          if (state.source.meta && state.target.meta) {
+            refreshPairsFromMeta();
+          } else {
+            state.pairs = [];
+          }
+          state.mappingError = "";
+          state.error = "";
+          render();
+        }
+
+        // ------------------------------------------------------------------
+        // compare / page / select
+        // ------------------------------------------------------------------
+        function sidePayload(side) {
+          const s = state[side];
+          const payload = { connectionId: s.connectionId, namespace: s.namespace, table: s.table };
+          const filter = String(s.filter || "").trim();
+          if (filter) payload.filter = filter;
+          return payload;
+        }
+
+        // wait: swapSides uses invalidateDiff which clears pairs but not metas.
+        // (metas live on the side objects, so they survive the swap.)
+
+        async function runCompare() {
+          if (state.busy) return;
+          const invalid = validateMapping();
+          if (invalid) {
+            state.mappingError = invalid;
+            state.step = 2;
+            render();
+            scrollMainTop();
+            return;
+          }
+          state.mappingError = "";
+          state.error = "";
+          state.busy = "compare";
+          state.step = 2;
+          render();
+          scrollMainTop();
+          try {
+            const params = {
+              source: sidePayload("source"),
+              target: sidePayload("target"),
+              pairs: state.pairs.map((p) => ({ source: p.source, target: p.target })),
+              keyPairs: state.pairs.filter((p) => p.key).map((p) => ({ source: p.source, target: p.target })),
+              options: {
+                trimSpaces: !!state.options.trimSpaces,
+                ignoreCase: !!state.options.ignoreCase,
+                nullEqualsEmpty: !!state.options.nullEqualsEmpty,
+                maxRows: Number(state.options.maxRows) || 100000,
+              },
+            };
+            const summary = await rpc("sync/compare", params);
+            state.diff = summary;
+            state.diffScope = {
+              diffId: summary.diffId,
+              source: {
+                connectionId: state.source.connectionId,
+                namespace: (summary.sourceTable && summary.sourceTable.namespace) || state.source.namespace,
+                table: (summary.sourceTable && summary.sourceTable.table) || state.source.table,
+              },
+              target: {
+                connectionId: state.target.connectionId,
+                namespace: (summary.targetTable && summary.targetTable.namespace) || state.target.namespace,
+                table: (summary.targetTable && summary.targetTable.table) || state.target.table,
+              },
+            };
+            state.page = defaultPage(state.page.limit);
+            state.page.counts = summary.counts;
+            state.page.selectedCount = summary.selectedCount || 0;
+            state.report = null;
+            state.executed = false;
+            state.reportCollapsed = false;
+            await loadPage(0);
+            state.step = 3;
+            scrollMainTop();
+          } catch (err) {
+            state.error = errorText(err);
+          } finally {
+            state.busy = "";
+            render();
+          }
+        }
+
+        function applySelectionResult(res) {
+          if (!res) return;
+          if (typeof res.selectedCount === "number") state.page.selectedCount = res.selectedCount;
+          if (res.selectedByAction) state.page.selectedByAction = res.selectedByAction;
+          if (res.counts) state.page.counts = res.counts;
+        }
+
+        async function loadPage(offset) {
+          if (!state.diff) return;
+          const p = state.page;
+          p.offset = Math.max(0, offset || 0);
+          try {
+            const res = await rpc("sync/page", {
+              diffId: state.diff.diffId,
+              filter: p.filter,
+              offset: p.offset,
+              limit: p.limit,
+            });
+            p.total = res.total || 0;
+            p.rows = Array.isArray(res.rows) ? res.rows : [];
+            p.selectedCount = res.selectedCount || 0;
+            if (res.selectedByAction) p.selectedByAction = res.selectedByAction;
+            if (res.counts) p.counts = res.counts;
+          } catch (err) {
+            toast(errorText(err), "error");
+            if (/expired/i.test(errorText(err))) {
+              state.diff = null;
+              state.diffScope = null;
+              state.step = 2;
+            }
+          }
+        }
+
+        async function changeFilter(filter) {
+          if (!state.diff || state.busy) return;
+          if (state.page.filter === filter) return;
+          state.page.filter = filter;
+          await loadPage(0);
+          render();
+        }
+
+        async function setSelection(extra) {
+          if (!state.diff || state.busy) return;
+          const params = Object.assign({ diffId: state.diff.diffId }, extra);
+          const res = await rpc("sync/select", params);
+          applySelectionResult(res);
+          await loadPage(state.page.offset);
+          render();
+        }
+
+        async function onToggleRow(id, value) {
+          if (!state.diff) return;
+          const res = await rpc("sync/select", { diffId: state.diff.diffId, ids: [id], value: !!value });
+          const row = state.page.rows.find((r) => r.id === id);
+          if (row) row.selected = !!value && row.action !== "same";
+          applySelectionResult(res);
+          render();
+        }
+
+        async function onPageSelectAll(value) {
+          if (!state.diff) return;
+          const ids = state.page.rows.filter((r) => r.action !== "same").map((r) => r.id);
+          if (!ids.length) {
+            render();
+            return;
+          }
+          const res = await rpc("sync/select", { diffId: state.diff.diffId, ids: ids, value: !!value });
+          for (const row of state.page.rows) if (row.action !== "same") row.selected = !!value;
+          applySelectionResult(res);
+          render();
+        }
+
+        // ------------------------------------------------------------------
+        // preview / execute / discard
+        // ------------------------------------------------------------------
+        async function openPreview() {
+          if (!state.diff || state.busy) return;
+          state.copiedAt = 0;
+          state.preview = null;
+          state.previewLoading = true;
+          state.confirmOpen = false;
+          renderModalOnly();
+          try {
+            const res = await rpc("sync/preview_sql", { diffId: state.diff.diffId, maxStatements: 2000 });
+            state.preview = res;
+            state.previewLoading = false;
+            renderModalOnly();
+          } catch (err) {
+            state.previewLoading = false;
+            state.preview = null;
+            renderModalOnly();
+            toast(errorText(err), "error");
+            render();
+          }
+        }
+
+        function openConfirm() {
+          if (!state.diff || state.busy || state.executed) return;
+          state.preview = null;
+          state.previewLoading = false;
+          state.confirmOpen = true;
+          renderModalOnly();
+        }
+
+        function closeModal() {
+          if (state.executing) return;
+          state.preview = null;
+          state.previewLoading = false;
+          state.confirmOpen = false;
+          state.copiedAt = 0;
+          renderModalOnly();
+        }
+
+        async function copySql() {
+          const text = (state.preview && state.preview.sql) || "";
+          if (!text) return;
+          let ok = false;
+          const bridge = window.dbxPlugin;
+          try {
+            if (bridge && typeof bridge.copy === "function") {
+              await bridge.copy(text);
+              ok = true;
+            }
+          } catch (err) {
+            ok = false;
+          }
+          if (!ok) {
+            try {
+              await navigator.clipboard.writeText(text);
+              ok = true;
+            } catch (err) {
+              ok = false;
+            }
+          }
+          if (!ok) {
+            try {
+              const area = document.createElement("textarea");
+              area.value = text;
+              area.style.position = "fixed";
+              area.style.left = "-9999px";
+              document.body.appendChild(area);
+              area.select();
+              ok = document.execCommand("copy");
+              area.remove();
+            } catch (err) {
+              ok = false;
+            }
+          }
+          if (ok) {
+            state.copiedAt = Date.now();
+            renderModalOnly();
+            const stamp = state.copiedAt;
+            setTimeout(() => {
+              if (state.copiedAt === stamp) {
+                state.copiedAt = 0;
+                renderModalOnly();
+              }
+            }, 1600);
+          } else {
+            toast(t("toastCopyFail"), "warn");
+          }
+        }
+
+        function selectedTotal() {
+          const byAction = state.page.selectedByAction || {};
+          if (typeof byAction.total === "number") return byAction.total;
+          return state.page.selectedCount || 0;
+        }
+
+        async function runExecute() {
+          if (!state.diff || state.executing) return;
+          const total = selectedTotal();
+          if (!total) {
+            state.confirmOpen = false;
+            renderModalOnly();
+            return;
+          }
+          state.busy = "execute";
+          state.confirmOpen = true;
+          state.executing = { done: 0, total: total };
+          renderModalOnly();
+          try {
+            const res = await rpc("sync/execute", {
+              diffId: state.diff.diffId,
+              continueOnError: !!state.continueOnError,
+            });
+            state.report = res;
+            state.executed = true;
+            state.reportCollapsed = false;
+            state.executing = null;
+            state.confirmOpen = false;
+            state.busy = "";
+            render();
+            scrollReportIntoView();
+          } catch (err) {
+            state.executing = null;
+            state.confirmOpen = false;
+            state.busy = "";
+            state.executed = true;
+            state.report = { rpcError: errorText(err), success: false, errors: [], total: 0, executed: 0, failed: 0, elapsedMs: 0 };
+            state.reportCollapsed = false;
+            render();
+            toast(errorText(err), "error");
+          }
+        }
+
+        function onProgress(params) {
+          if (!state.executing || !state.diff) return;
+          if (!params) return;
+          if (params.diffId && params.diffId !== state.diff.diffId) return;
+          if (params.kind && params.kind !== "execute") return;
+          if (typeof params.done === "number") state.executing.done = params.done;
+          if (typeof params.total === "number") state.executing.total = params.total;
+          renderModalOnly();
+        }
+
+        async function discardDiff() {
+          if (state.busy) return;
+          const id = state.diff && state.diff.diffId;
+          if (id) {
+            try {
+              await rpc("sync/discard", { diffId: id });
+            } catch (err) {
+              /* ignore */
+            }
+          }
+          state.diff = null;
+          state.diffScope = null;
+          state.report = null;
+          state.executed = false;
+          state.reportCollapsed = false;
+          state.page = defaultPage(state.page.limit);
+          state.confirmOpen = false;
+          state.preview = null;
+          state.previewLoading = false;
+          state.error = "";
+          state.step = state.source.meta && state.target.meta ? 2 : 1;
+          render();
+          scrollMainTop();
+        }
+
+        // ------------------------------------------------------------------
+        // rendering
+        // ------------------------------------------------------------------
+        function render() {
+          const previousMain = document.querySelector(".main");
+          const scrollTop = previousMain ? previousMain.scrollTop : 0;
+          if (state.booted) normalizeStep();
+          document.documentElement.lang = state.lang === "zh" ? "zh-CN" : "en";
+          document.title = t("appName");
+          const app = document.getElementById("app");
+          app.innerHTML = renderPage();
+          const nextMain = document.querySelector(".main");
+          if (nextMain) nextMain.scrollTop = scrollTop;
+          renderModalOnly();
+          renderToastOnly();
+        }
+
+        function renderModalOnly() {
+          const root = document.getElementById("modal-root");
+          if (root) root.innerHTML = renderModal();
+        }
+
+        function scrollMainTop() {
+          const main = document.querySelector(".main");
+          if (main) main.scrollTop = 0;
+        }
+
+        function scrollReportIntoView() {
+          const el = document.getElementById("report-card");
+          if (el && typeof el.scrollIntoView === "function") {
+            try {
+              el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+            } catch (err) {
+              /* ignore */
+            }
+          }
+        }
+
+        function renderPage() {
+          if (state.fatal) {
+            return (
+              renderTopbar() +
+              '<main class="main"><div class="page"><section class="card empty-state"><div class="badge-circle">' +
+              ICON.alert +
+              "</div><p>" +
+              esc(state.fatal) +
+              "</p></section></div></main>"
+            );
+          }
+          if (!state.booted) {
+            return (
+              renderTopbar() +
+              '<main class="main"><div class="page"><div class="loading-screen"><span class="spinner"></span>' +
+              esc(t("connecting")) +
+              "</div></div></main>"
+            );
+          }
+          const empty = state.connections.length === 0 && state.step === 1;
+          return (
+            renderTopbar() +
+            '<main class="main"><div class="page">' +
+            renderSteps() +
+            renderGlobalError() +
+            (empty ? renderEmptyState() : renderStepBody()) +
+            "</div></main>"
+          );
+        }
+
+        function renderTopbar() {
+          const count = state.connections.length;
+          return (
+            '<header class="topbar">' +
+            '<div class="brand">' +
+            ICON.logo +
+            '<div class="brand-text"><div class="brand-name">' +
+            esc(t("appName")) +
+            '</div><div class="brand-sub">' +
+            esc(t("appSub")) +
+            "</div></div></div>" +
+            '<div class="topbar-right">' +
+            '<span class="conn-pill ' +
+            (count ? "is-ok" : "") +
+            '"><span class="dot"></span>' +
+            esc(count ? t("connectedPill", { n: count }) : t("noConnPill")) +
+            "</span>" +
+            '<button type="button" class="btn btn--ghost btn--sm" data-act="refresh-connections" ' +
+            (state.connectionsLoading ? "disabled" : "") +
+            ">" +
+            '<span class="' +
+            (state.connectionsLoading ? "spin" : "") +
+            '">' +
+            ICON.refresh +
+            "</span>" +
+            esc(t("refresh")) +
+            "</button>" +
+            "</div></header>"
+          );
+        }
+
+        function renderSteps() {
+          const step2Enabled = !!(state.source.meta && state.target.meta) || state.pairs.length > 0;
+          const step3Enabled = !!state.diff;
+          const steps = [
+            { n: 1, label: t("step1"), enabled: true, done: canProceed() },
+            { n: 2, label: t("step2"), enabled: step2Enabled, done: !!state.diff },
+            { n: 3, label: t("step3"), enabled: step3Enabled, done: false },
+          ];
+          let html = '<nav class="steps" aria-label="steps">';
+          steps.forEach((step, index) => {
+            if (index > 0) html += '<span class="step-sep">' + ICON.arrow + "</span>";
+            const cls =
+              "step-btn" + (state.step === step.n ? " is-active" : "") + (step.done && state.step !== step.n ? " is-done" : "");
+            html +=
+              '<button type="button" class="' +
+              cls +
+              '" data-act="goto" data-step="' +
+              step.n +
+              '" ' +
+              (step.enabled ? "" : "disabled") +
+              '><span class="num">' +
+              (step.done && state.step !== step.n ? ICON.check : step.n) +
+              "</span>" +
+              esc(step.label) +
+              "</button>";
+          });
+          return html + "</nav>";
+        }
+
+        function renderGlobalError() {
+          if (!state.error) return "";
+          return (
+            '<div class="notice notice--error">' +
+            ICON.alert +
+            '<div class="grow">' +
+            esc(state.error) +
+            "</div>" +
+            '<button type="button" class="icon-btn icon-btn--plain" data-act="dismiss-error" aria-label="' +
+            esc(t("modalClose")) +
+            '">' +
+            ICON.x +
+            "</button></div>"
+          );
+        }
+
+        function renderEmptyState() {
+          return (
+            '<section class="card empty-state">' +
+            '<div class="badge-circle">' +
+            ICON.db +
+            "</div>" +
+            "<h2>" +
+            esc(t("emptyTitle")) +
+            "</h2>" +
+            '<p class="hint">' +
+            esc(t("emptyBody")) +
+            "</p>" +
+            (state.connectionsError
+              ? '<div class="notice notice--error">' + ICON.alert + "<div>" + esc(state.connectionsError) + "</div></div>"
+              : "") +
+            '<button type="button" class="btn btn--primary" data-act="refresh-connections">' +
+            ICON.refresh +
+            esc(t("emptyAction")) +
+            "</button></section>"
+          );
+        }
+
+        function renderStepBody() {
+          if (state.step === 2 && state.source.meta && state.target.meta) return renderStep2();
+          if (state.step === 3 && state.diff) return renderStep3();
+          return renderStep1();
+        }
+
+        // ---------- step 1 ----------
+        function renderSideCard(side) {
+          const s = state[side];
+          const isSource = side === "source";
+          let connOptions = '<option value="">' + esc(t("pickConnection")) + "</option>";
+          for (const conn of state.connections) {
+            connOptions +=
+              '<option value="' +
+              esc(conn.id) +
+              '"' +
+              (conn.id === s.connectionId ? " selected" : "") +
+              ">" +
+              esc(connectionLabel(conn)) +
+              "</option>";
+          }
+          let nsOptions = '<option value="">' + esc(t("pickNamespace")) + "</option>";
+          for (const ns of s.namespaces) {
+            nsOptions += '<option value="' + esc(ns) + '"' + (ns === s.namespace ? " selected" : "") + ">" + esc(ns) + "</option>";
+          }
+          let tableOptions = '<option value="">' + esc(t("pickTable")) + "</option>";
+          if (s.connectionId && !s.tables.length) {
+            tableOptions = '<option value="">' + esc(t("noTables")) + "</option>";
+          } else {
+            for (const item of s.tables) {
+              const label = item.kind && item.kind !== "table" ? item.name + " (" + item.kind + ")" : item.name;
+              tableOptions +=
+                '<option value="' +
+                esc(item.name) +
+                '"' +
+                (item.name === s.table ? " selected" : "") +
+                ">" +
+                esc(label) +
+                "</option>";
+            }
+          }
+          let metaText = t("metaNone");
+          if (s.meta) {
+            metaText = t("metaInfo", {
+              cols: s.meta.columns ? s.meta.columns.length : 0,
+              pk: s.meta.primaryKey && s.meta.primaryKey.length ? s.meta.primaryKey.join(", ") : t("metaNoPk"),
+            });
+          }
+          const conn = selectedConn(s.connectionId);
+          return (
+            '<section class="card side-card ' +
+            (isSource ? "side-card--source" : "side-card--target") +
+            '">' +
+            '<div class="side-head">' +
+            '<span class="side-tag ' +
+            (isSource ? "is-source" : "is-target") +
+            '">' +
+            esc(isSource ? t("srcTag") : t("dstTag")) +
+            "</span>" +
+            '<div><div class="side-title">' +
+            esc(isSource ? t("source") : t("target")) +
+            '</div><div class="side-sub">' +
+            esc(isSource ? t("sourceSub") : t("targetSub")) +
+            "</div></div>" +
+            (conn ? '<span class="side-dialect">' + esc(conn.dialect) + "</span>" : "") +
+            "</div>" +
+            '<label class="field"><span class="field-label">' +
+            esc(t("connection")) +
+            '</span><select class="input" data-change="connection" data-side="' +
+            side +
+            '"' +
+            (state.connections.length ? "" : " disabled") +
+            ">" +
+            connOptions +
+            "</select></label>" +
+            '<div class="field-row">' +
+            '<label class="field"><span class="field-label">' +
+            esc(t("namespace")) +
+            '</span><select class="input" data-change="namespace" data-side="' +
+            side +
+            '"' +
+            (s.namespaces.length ? "" : " disabled") +
+            ">" +
+            nsOptions +
+            "</select></label>" +
+            '<label class="field"><span class="field-label">' +
+            esc(t("table")) +
+            '</span><select class="input" data-change="table" data-side="' +
+            side +
+            '"' +
+            (s.tables.length ? "" : " disabled") +
+            ">" +
+            tableOptions +
+            "</select></label>" +
+            "</div>" +
+            '<label class="field"><span class="field-label">' +
+            esc(t("filter")) +
+            '</span><input class="input mono" type="text" spellcheck="false" autocomplete="off" data-input="filter" data-side="' +
+            side +
+            '" value="' +
+            esc(s.filter) +
+            '" placeholder="' +
+            esc(t("filterPh")) +
+            '"' +
+            (s.connectionId ? "" : " disabled") +
+            "></label>" +
+            '<div class="side-foot"><span class="hint">' +
+            esc(metaText) +
+            "</span>" +
+            (s.loading ? '<span class="spinner spinner--xs muted"></span>' : "") +
+            "</div>" +
+            "</section>"
+          );
+        }
+
+        function renderStep1() {
+          const ready = canProceed();
+          return (
+            '<div class="pickers">' +
+            renderSideCard("source") +
+            '<div class="swap-col"><button type="button" class="icon-btn" data-act="swap" title="' +
+            esc(t("swapTitle")) +
+            '" aria-label="' +
+            esc(t("swapTitle")) +
+            '">' +
+            ICON.swap +
+            "</button></div>" +
+            renderSideCard("target") +
+            "</div>" +
+            '<div class="step-footer">' +
+            '<span class="hint">' +
+            (ready ? esc(t("optFilterHint")) : esc(t("nextDisabled"))) +
+            "</span>" +
+            '<button type="button" class="btn btn--primary" data-act="goto" data-step="2"' +
+            (ready ? "" : " disabled") +
+            ">" +
+            esc(t("next")) +
+            " " +
+            ICON.arrow +
+            "</button>" +
+            "</div>"
+          );
+        }
+
+        // ---------- step 2 ----------
+        function columnSelectOptions(columns, selected, counts) {
+          let html = '<option value="">' + esc(t("pickColumn")) + "</option>";
+          for (const col of columns) {
+            const used = counts.get(col.name) || 0;
+            const disabled = col.name === selected ? false : used > 0;
+            html +=
+              '<option value="' +
+              esc(col.name) +
+              '"' +
+              (col.name === selected ? " selected" : "") +
+              (disabled ? " disabled" : "") +
+              ">" +
+              esc(col.name) +
+              "</option>";
+          }
+          return html;
+        }
+
+        function renderMappingRows() {
+          const srcCols = (state.source.meta && state.source.meta.columns) || [];
+          const tgtCols = (state.target.meta && state.target.meta.columns) || [];
+          if (!state.pairs.length) {
+            return '<div class="notice">' + ICON.alert + "<div>" + esc(t("mapEmpty")) + "</div></div>";
+          }
+          const srcCounts = new Map();
+          const tgtCounts = new Map();
+          for (const p of state.pairs) {
+            if (p.source) srcCounts.set(p.source, (srcCounts.get(p.source) || 0) + 1);
+            if (p.target) tgtCounts.set(p.target, (tgtCounts.get(p.target) || 0) + 1);
+          }
+          let rows = "";
+          state.pairs.forEach((pair, index) => {
+            const sc = findColumn(state.source.meta, pair.source);
+            const tc = findColumn(state.target.meta, pair.target);
+            const complete = !!(pair.source && pair.target);
+            rows +=
+              "<tr>" +
+              '<td class="c-key"><label class="key-toggle ' +
+              (pair.key ? "is-key" : "") +
+              '" title="' +
+              esc(t("colKey")) +
+              '"><input type="checkbox" class="checkbox" data-change="key" data-index="' +
+              index +
+              '"' +
+              (pair.key ? " checked" : "") +
+              (complete ? "" : " disabled") +
+              ">" +
+              ICON.key +
+              "</label></td>" +
+              '<td><select class="input input--sm" data-change="pair-source" data-index="' +
+              index +
+              '" aria-label="' +
+              esc(t("colSource")) +
+              '">' +
+              columnSelectOptions(srcCols, pair.source, srcCounts) +
+              "</select></td>" +
+              '<td class="c-type mono">' +
+              esc(sc ? sc.dataType : "—") +
+              "</td>" +
+              '<td class="c-arrow">' +
+              ICON.arrow +
+              "</td>" +
+              '<td><select class="input input--sm" data-change="pair-target" data-index="' +
+              index +
+              '" aria-label="' +
+              esc(t("colTarget")) +
+              '">' +
+              columnSelectOptions(tgtCols, pair.target, tgtCounts) +
+              "</select></td>" +
+              '<td class="c-type mono">' +
+              esc(tc ? tc.dataType : "—") +
+              "</td>" +
+              '<td class="c-ops"><button type="button" class="icon-btn icon-btn--danger icon-btn--plain" data-act="remove-pair" data-index="' +
+              index +
+              '" title="' +
+              esc(t("remove")) +
+              '" aria-label="' +
+              esc(t("remove")) +
+              '">' +
+              ICON.trash +
+              "</button></td>" +
+              "</tr>";
+          });
+          return (
+            '<div class="map-table-wrap"><table class="map-table"><thead><tr>' +
+            '<th class="c-key">' +
+            esc(t("colKey")) +
+            "</th><th>" +
+            esc(t("colSource")) +
+            '</th><th class="c-type">' +
+            esc(t("colType")) +
+            '</th><th class="c-arrow"></th><th>' +
+            esc(t("colTarget")) +
+            '</th><th class="c-type">' +
+            esc(t("colType")) +
+            '</th><th class="c-ops"></th></tr></thead><tbody>' +
+            rows +
+            "</tbody></table></div>"
+          );
+        }
+
+        function renderStep2() {
+          const srcCols = (state.source.meta && state.source.meta.columns) || [];
+          const mapped = new Set(state.pairs.map((p) => p.source).filter(Boolean));
+          const unmapped = srcCols.map((c) => c.name).filter((name) => !mapped.has(name));
+          const comparing = state.busy === "compare";
+          const keyCount = state.pairs.filter((p) => p.key).length;
+          return (
+            '<section class="card">' +
+            '<div class="card-head"><div><h2 class="card-title">' +
+            esc(t("mapTitle")) +
+            '</h2><p class="hint">' +
+            esc(t("mapHint")) +
+            "</p></div>" +
+            '<div class="card-actions">' +
+            '<button type="button" class="btn btn--ghost btn--sm" data-act="auto-map">' +
+            ICON.wand +
+            esc(t("autoMap")) +
+            "</button>" +
+            '<button type="button" class="btn btn--ghost btn--sm" data-act="add-pair">' +
+            ICON.plus +
+            esc(t("addPair")) +
+            "</button>" +
+            "</div></div>" +
+            '<div class="map-source-line" style="margin-bottom:10px"><span class="chain-chip is-source"><span class="tag">' +
+            esc(t("srcTag")) +
+            "</span>" +
+            esc(scopeTableLabel("source")) +
+            '</span><span class="arrow">' +
+            ICON.arrow +
+            '</span><span class="chain-chip is-target"><span class="tag">' +
+            esc(t("dstTag")) +
+            "</span>" +
+            esc(scopeTableLabel("target")) +
+            "</span></div>" +
+            renderMappingRows() +
+            (unmapped.length
+              ? '<div class="notice" style="margin-top:10px">' +
+                ICON.alert +
+                "<div>" +
+                esc(t("unmappedSource", { list: unmapped.slice(0, 12).join(", ") + (unmapped.length > 12 ? ", …" : "") })) +
+                "</div></div>"
+              : "") +
+            (state.mappingError
+              ? '<div class="notice notice--error" style="margin-top:10px">' +
+                ICON.alert +
+                "<div>" +
+                esc(state.mappingError) +
+                "</div></div>"
+              : "") +
+            "</section>" +
+            '<section class="card">' +
+            '<div class="card-head"><div><h2 class="card-title">' +
+            esc(t("optTitle")) +
+            "</h2></div></div>" +
+            '<div class="options-row">' +
+            '<label class="check-line"><input type="checkbox" class="checkbox" data-change="option" data-option="trimSpaces"' +
+            (state.options.trimSpaces ? " checked" : "") +
+            "> " +
+            esc(t("optTrim")) +
+            "</label>" +
+            '<label class="check-line"><input type="checkbox" class="checkbox" data-change="option" data-option="ignoreCase"' +
+            (state.options.ignoreCase ? " checked" : "") +
+            "> " +
+            esc(t("optCase")) +
+            "</label>" +
+            '<label class="check-line"><input type="checkbox" class="checkbox" data-change="option" data-option="nullEqualsEmpty"' +
+            (state.options.nullEqualsEmpty ? " checked" : "") +
+            "> " +
+            esc(t("optNull")) +
+            "</label>" +
+            '<label class="inline-field"><span>' +
+            esc(t("optMaxRows")) +
+            '</span><input class="input input--sm input--num" type="number" min="1" max="1000000" step="1000" data-change="option-max-rows" value="' +
+            esc(state.options.maxRows) +
+            '"></label>' +
+            "</div>" +
+            '<p class="hint" style="margin:10px 0 0">' +
+            esc(t("optFilterHint")) +
+            " " +
+            esc(t("optMaxRowsHint")) +
+            "</p>" +
+            "</section>" +
+            '<div class="step-footer">' +
+            '<button type="button" class="btn btn--ghost" data-act="goto" data-step="1">' +
+            esc(t("back")) +
+            "</button>" +
+            '<div class="toolbar-group"><span class="hint">' +
+            esc(t("keySummary", { n: keyCount })) +
+            '</span><button type="button" class="btn btn--primary" data-act="compare"' +
+            (comparing ? " disabled" : "") +
+            ">" +
+            (comparing ? '<span class="spinner spinner--xs"></span>' + esc(t("comparing")) : ICON.play + esc(t("compare"))) +
+            "</button></div>" +
+            "</div>"
+          );
+        }
+
+        // ---------- step 3 ----------
+        function actionBadge(action) {
+          return (
+            '<span class="action-badge action-badge--' +
+            action +
+            '"><span class="dot"></span>' +
+            esc(t(ACTION_KEYS[action] || "actSame")) +
+            "</span>"
+          );
+        }
+
+        function cellPlain(cell) {
+          if (!cell || cell.t === "null") return "NULL";
+          if (cell.t === "bytes") return "BLOB (" + (cell.n || 0) + ")";
+          if (cell.t === "bool") return cell.v === "1" ? "true" : "false";
+          return String(cell.v === null || cell.v === undefined ? "" : cell.v);
+        }
+        function cellTitle(s, tg) {
+          return t("cellTitle", { s: cellPlain(s), t: cellPlain(tg) });
+        }
+        function valueHtml(cell) {
+          if (!cell || cell.t === "null") return '<span class="v v--null">' + esc(t("valueNull")) + "</span>";
+          if (cell.t === "bytes") return '<span class="v v--blob">' + esc(t("valueBlob", { n: cell.n || 0 })) + "</span>";
+          if (cell.t === "bool") return '<span class="v">' + (cell.v === "1" ? "true" : "false") + "</span>";
+          return '<span class="v">' + esc(cell.v === null || cell.v === undefined ? "" : cell.v) + "</span>";
+        }
+        function renderCell(cell, column, action) {
+          let cls = "cell";
+          let html = "";
+          if (action === "insert") {
+            cls += " cell--ins";
+            html = valueHtml(cell.s);
+          } else if (action === "delete") {
+            cls += " cell--del";
+            html = valueHtml(cell.t);
+          } else if (action === "update" && cell.changed && !column.key) {
+            cls += " cell--upd";
+            html = '<div class="v-new">' + valueHtml(cell.s) + '</div><div class="v-old">' + valueHtml(cell.t) + "</div>";
+          } else {
+            if (column.key) cls += " cell--key";
+            html = valueHtml(cell.t !== null && cell.t !== undefined ? cell.t : cell.s);
+          }
+          return '<td class="' + cls + '" title="' + esc(cellTitle(cell.s, cell.t)) + '">' + html + "</td>";
+        }
+
+        function renderRow(row, columns) {
+          const same = row.action === "same";
+          const locked = same || state.executed || !!state.busy;
+          let cells = "";
+          for (let i = 0; i < columns.length; i++) {
+            cells += renderCell(row.cells[i] || { s: null, t: null, changed: false }, columns[i], row.action);
+          }
+          return (
+            '<tr class="row row--' +
+            row.action +
+            (row.selected ? " is-selected" : "") +
+            '"><td class="c-check"><input type="checkbox" class="checkbox" data-change="row-select" data-id="' +
+            row.id +
+            '"' +
+            (row.selected ? " checked" : "") +
+            (locked ? " disabled" : "") +
+            ' aria-label="' +
+            esc(t("colSelect")) +
+            '"></td><td class="c-action">' +
+            actionBadge(row.action) +
+            "</td>" +
+            cells +
+            "</tr>"
+          );
+        }
+
+        function renderTabs(counts) {
+          const p = state.page;
+          const items = [
+            { key: "all", label: t("tabAll"), count: counts.total, color: null },
+            { key: "diff", label: t("tabDiff"), count: counts.changed, color: null },
+            { key: "selected", label: t("tabSelected"), count: p.selectedCount, color: null },
+            { key: "insert", label: t("actInsert"), count: counts.insert, color: ACTION_COLORS.insert },
+            { key: "update", label: t("actUpdate"), count: counts.update, color: ACTION_COLORS.update },
+            { key: "delete", label: t("actDelete"), count: counts.delete, color: ACTION_COLORS.delete },
+            { key: "same", label: t("actSame"), count: counts.same, color: ACTION_COLORS.same },
+          ];
+          return (
+            '<div class="tabs" role="tablist">' +
+            items
+              .map(
+                (item) =>
+                  '<button type="button" class="tab' +
+                  (p.filter === item.key ? " is-active" : "") +
+                  '" data-act="filter" data-filter="' +
+                  item.key +
+                  '">' +
+                  (item.color ? '<span class="dot" style="--dot:' + item.color + '"></span>' : "") +
+                  esc(item.label) +
+                  '<span class="count">' +
+                  item.count +
+                  "</span></button>",
+              )
+              .join("") +
+            "</div>"
+          );
+        }
+
+        function renderReport() {
+          const r = state.report;
+          if (!r) return "";
+          let tone = "report--error";
+          let title = t("reportFail");
+          let icon = ICON.alert;
+          if (r.rpcError) {
+            tone = "report--error";
+            title = t("reportFail");
+          } else if (r.success) {
+            tone = "report--ok";
+            title = t("reportOk");
+            icon = ICON.check;
+          } else if (r.rolledBack) {
+            tone = "report--error";
+            title = t("reportRolledBack");
+          } else {
+            tone = "report--warn";
+            title = t("reportPartial");
+          }
+          let body = "";
+          if (r.rpcError) {
+            body = '<div class="err-msg">' + esc(r.rpcError) + "</div>";
+          } else {
+            let note = "";
+            if (r.rolledBack) note = t("reportRolledNote");
+            else if (r.continueOnError && r.failed > 0) note = t("reportContinueNote");
+            const stats =
+              '<div class="report-stats">' +
+              "<span>" +
+              esc(t("reportStats", { total: r.total || 0, executed: r.executed || 0, failed: r.failed || 0, ms: r.elapsedMs || 0 })) +
+              "</span>" +
+              (r.rolledBack ? '<span class="action-badge action-badge--delete"><span class="dot"></span>' + esc(t("reportRolledNote")) + "</span>" : "") +
+              "</div>";
+            let errors = "";
+            if (r.errors && r.errors.length) {
+              errors =
+                '<div class="err-list">' +
+                r.errors
+                  .map((e) => {
+                    const badge = ACTION_KEYS[e.action]
+                      ? actionBadge(e.action)
+                      : "";
+                    return (
+                      '<div class="err-item"><div class="err-head"><span class="err-index">' +
+                      esc(t("errIndex", { index: (e.index || 0) + 1 })) +
+                      "</span>" +
+                      badge +
+                      '<span class="hint mono">' +
+                      esc(t("errKey", { key: e.key || "" })) +
+                      "</span></div>" +
+                      '<div class="err-msg">' +
+                      esc(e.message || "") +
+                      "</div>" +
+                      (e.sql ? '<pre class="err-sql">' + esc(e.sql) + "</pre>" : "") +
+                      "</div>"
+                    );
+                  })
+                  .join("") +
+                "</div>" +
+                (r.errorsTruncated ? '<div class="hint">' + esc(t("reportTruncated", { n: r.errors.length })) + "</div>" : "");
+            }
+            body =
+              stats +
+              (note && !r.rolledBack ? '<div class="notice">' + ICON.alert + "<div>" + esc(note) + "</div></div>" : "") +
+              errors;
+          }
+          return (
+            '<section id="report-card" class="card report ' +
+            tone +
+            '">' +
+            '<div class="report-head"><span class="report-icon">' +
+            icon +
+            '</span><span class="report-title">' +
+            esc(title) +
+            '</span><span class="grow"></span>' +
+            '<button type="button" class="btn btn--ghost btn--sm" data-act="recompare">' +
+            esc(t("reportRecompare")) +
+            "</button>" +
+            '<button type="button" class="btn btn--ghost btn--sm" data-act="report-toggle">' +
+            esc(state.reportCollapsed ? t("reportExpand") : t("reportCollapse")) +
+            "</button></div>" +
+            (state.reportCollapsed ? "" : body) +
+            "</section>"
+          );
+        }
+
+        function renderSameState() {
+          return (
+            '<section class="card same-state">' +
+            '<div class="circle">' +
+            ICON.check +
+            "</div><h3>" +
+            esc(t("sameTitle")) +
+            '</h3><p class="hint">' +
+            esc(t("sameBody")) +
+            '</p><div class="row-actions">' +
+            '<button type="button" class="btn btn--ghost" data-act="goto" data-step="2">' +
+            esc(t("actBackMap")) +
+            "</button>" +
+            '<button type="button" class="btn btn--ghost" data-act="recompare">' +
+            esc(t("actRedo")) +
+            "</button>" +
+            '<button type="button" class="btn btn--ghost btn--danger-text" data-act="discard">' +
+            esc(t("actDiscard")) +
+            "</button></div></section>"
+          );
+        }
+
+        function renderStep3() {
+          const diff = state.diff;
+          const p = state.page;
+          const counts = p.counts || diff.counts;
+          const columns = diff.columns || [];
+          const canRun = p.selectedCount > 0 && !state.busy && !state.executed;
+          const execBusy = state.busy === "execute";
+
+          let html = "";
+          html +=
+            '<section class="card"><div class="diff-head-row"><div class="diff-title"><div class="eyebrow">' +
+            esc(t("diffTitle")) +
+            '</div><div class="chain"><span class="chain-chip is-source"><span class="tag">' +
+            esc(t("srcTag")) +
+            "</span>" +
+            esc(scopeTableLabel("source")) +
+            '</span><span class="arrow">' +
+            ICON.arrow +
+            '</span><span class="chain-chip is-target"><span class="tag">' +
+            esc(t("dstTag")) +
+            "</span>" +
+            esc(scopeTableLabel("target")) +
+            '</span></div><div class="hint">' +
+            esc(t("diffStats", { s: diff.sourceRows, t: diff.targetRows, ms: diff.elapsedMs })) +
+            "</div></div>" +
+            renderTabs(counts) +
+            "</div></section>";
+
+          if (diff.warnings && diff.warnings.length) {
+            html +=
+              '<div class="notice notice--warn">' +
+              ICON.alert +
+              "<div><b>" +
+              esc(t("warnTitle")) +
+              "</b><ul class=\"warn-list\">" +
+              diff.warnings.map((w) => "<li>" + esc(w) + "</li>").join("") +
+              "</ul></div></div>";
+          }
+
+          html += renderReport();
+
+          if (counts.changed === 0) {
+            html += renderSameState();
+            return html;
+          }
+
+          html +=
+            '<div class="card toolbar"><div class="toolbar-group">' +
+            '<button type="button" class="btn btn--ghost btn--sm" data-act="select-all"' +
+            (state.busy || state.executed ? " disabled" : "") +
+            ">" +
+            esc(t("selAll")) +
+            "</button>" +
+            '<button type="button" class="btn btn--ghost btn--sm" data-act="select-none"' +
+            (state.busy || state.executed ? " disabled" : "") +
+            ">" +
+            esc(t("selNone")) +
+            "</button>" +
+            (counts.delete
+              ? '<button type="button" class="btn btn--ghost btn--sm" data-act="select-deletes"' +
+                (state.busy || state.executed ? " disabled" : "") +
+                ">" +
+                esc(t("selDeletes")) +
+                "</button>"
+              : "") +
+            '</div><div class="toolbar-group toolbar-group--right">' +
+            '<button type="button" class="btn btn--ghost btn--sm" data-act="goto" data-step="2"' +
+            (execBusy ? " disabled" : "") +
+            ">" +
+            esc(t("actBackMap")) +
+            "</button>" +
+            '<button type="button" class="btn btn--ghost btn--sm" data-act="preview"' +
+            (canRun ? "" : " disabled") +
+            ">" +
+            ICON.eye +
+            esc(t("actPreview")) +
+            "</button>" +
+            '<button type="button" class="btn btn--primary btn--sm" data-act="execute"' +
+            (canRun ? "" : " disabled") +
+            ">" +
+            (execBusy ? '<span class="spinner spinner--xs"></span>' : ICON.play) +
+            esc(p.selectedCount ? t("actExecuteN", { n: p.selectedCount }) : t("actExecute")) +
+            "</button>" +
+            '<button type="button" class="btn btn--ghost btn--sm btn--danger-text" data-act="discard"' +
+            (execBusy ? " disabled" : "") +
+            ">" +
+            esc(t("actDiscard")) +
+            "</button>" +
+            "</div></div>";
+
+          const allOnPageSelected =
+            p.rows.some((r) => r.action !== "same") && p.rows.filter((r) => r.action !== "same").every((r) => r.selected);
+
+          let headCells = '<th class="c-check"><input type="checkbox" class="checkbox" data-change="page-select-all"' +
+            (allOnPageSelected ? " checked" : "") +
+            (state.executed || state.busy ? " disabled" : "") +
+            ' title="' +
+            esc(t("selAll")) +
+            '" aria-label="' +
+            esc(t("colSelect")) +
+            '"></th><th class="c-action">' +
+            esc(t("colAction")) +
+            "</th>";
+          for (const col of columns) {
+            headCells +=
+              '<th class="c-col' +
+              (col.key ? " is-key" : "") +
+              '" title="' +
+              esc(t("colTypeTitle", { s: col.sourceType || "", t: col.targetType || "" })) +
+              '"><div class="col-name">' +
+              (col.key ? '<span class="key-ic">' + ICON.key + "</span>" : "") +
+              esc(col.target) +
+              "</div>" +
+              (col.source !== col.target ? '<div class="col-src">← ' + esc(col.source) + "</div>" : "") +
+              "</th>";
+          }
+          const rowsHtml = p.rows.map((row) => renderRow(row, columns)).join("");
+          const from = p.rows.length ? p.offset + 1 : 0;
+          const to = p.offset + p.rows.length;
+          const prevDisabled = p.offset <= 0 || !!state.busy;
+          const nextDisabled = p.offset + p.limit >= p.total || !!state.busy;
+          let sizeOptions = "";
+          for (const size of PAGE_SIZES) {
+            sizeOptions +=
+              '<option value="' +
+              size +
+              '"' +
+              (size === p.limit ? " selected" : "") +
+              ">" +
+              esc(t("pageSize", { n: size })) +
+              "</option>";
+          }
+          html +=
+            '<section class="card grid-card"><div class="grid-wrap"><table class="grid"><thead><tr>' +
+            headCells +
+            "</tr></thead><tbody>" +
+            rowsHtml +
+            "</tbody></table>" +
+            (p.rows.length === 0 ? '<div class="grid-empty hint">' + esc(t("gridEmptyFilter")) + "</div>" : "") +
+            '</div><div class="pager"><span class="hint">' +
+            esc(t("rangeInfo", { from: from, to: to, total: p.total })) +
+            '</span><div class="pager-right"><select class="input input--sm" data-change="page-size" aria-label="' +
+            esc(t("pageSize", { n: p.limit })) +
+            '">' +
+            sizeOptions +
+            '</select><button type="button" class="btn btn--ghost btn--sm" data-act="page-prev"' +
+            (prevDisabled ? " disabled" : "") +
+            ">" +
+            esc(t("btnPrev")) +
+            '</button><button type="button" class="btn btn--ghost btn--sm" data-act="page-next"' +
+            (nextDisabled ? " disabled" : "") +
+            ">" +
+            esc(t("btnNext")) +
+            "</button></div></div></section>";
+          return html;
+        }
+
+        // ---------- modals ----------
+        function renderModal() {
+          if (state.preview || state.previewLoading) return renderPreviewModal();
+          if (state.confirmOpen) return renderConfirmModal();
+          return "";
+        }
+
+        function renderPreviewModal() {
+          const pv = state.preview;
+          let body;
+          if (state.previewLoading || !pv) {
+            body = '<div class="modal-loading"><span class="spinner"></span>' + esc(t("previewRunning")) + "</div>";
+          } else if (!pv.totalStatements) {
+            body = '<div class="notice">' + ICON.alert + "<div>" + esc(t("previewEmpty")) + "</div></div>";
+          } else {
+            body =
+              '<div class="hint">' +
+              esc(t("previewInfo", { table: pv.table, dialect: pv.dialect, total: pv.totalStatements })) +
+              "</div>" +
+              (pv.truncated
+                ? '<div class="notice notice--warn">' + ICON.alert + "<div>" + esc(t("previewTrunc", { shown: pv.returned, total: pv.totalStatements })) + "</div></div>"
+                : "") +
+              '<pre class="sql" tabindex="0">' +
+              esc(pv.sql) +
+              "</pre>";
+          }
+          const hasSql = !!(pv && pv.totalStatements > 0);
+          const canExec = hasSql && !state.executed && !state.busy;
+          return (
+            '<div class="backdrop" data-act="backdrop"><div class="modal modal--lg" role="dialog" aria-modal="true" aria-label="' +
+            esc(t("previewTitle")) +
+            '"><div class="modal-head"><h2>' +
+            esc(t("previewTitle")) +
+            '</h2><button type="button" class="icon-btn icon-btn--plain" data-act="close-modal" aria-label="' +
+            esc(t("modalClose")) +
+            '">' +
+            ICON.x +
+            '</button></div><div class="modal-body">' +
+            body +
+            '</div><div class="modal-foot"><button type="button" class="btn btn--ghost" data-act="copy-sql"' +
+            (hasSql ? "" : " disabled") +
+            ">" +
+            ICON.copy +
+            esc(state.copiedAt ? t("previewCopied") : t("previewCopy")) +
+            '</button><div class="grow"></div><button type="button" class="btn btn--ghost" data-act="close-modal">' +
+            esc(t("previewClose")) +
+            '</button><button type="button" class="btn btn--primary" data-act="execute-from-preview"' +
+            (canExec ? "" : " disabled") +
+            ">" +
+            ICON.play +
+            esc(t("actExecuteN", { n: pv && pv.totalStatements ? pv.totalStatements : 0 })) +
+            "</button></div></div></div>"
+          );
+        }
+
+        function renderConfirmModal() {
+          const actions = state.page.selectedByAction || { insert: 0, update: 0, delete: 0, total: 0 };
+          const total = selectedTotal();
+          const connId = (state.diffScope && state.diffScope.target && state.diffScope.target.connectionId) || state.target.connectionId;
+          const conn = selectedConn(connId);
+          const targetLabel = scopeTableLabel("target");
+          let body;
+          if (state.executing) {
+            const done = state.executing.done || 0;
+            const all = state.executing.total || 0;
+            const percent = all > 0 ? Math.min(100, Math.round((done / all) * 100)) : 0;
+            body =
+              '<div class="progress-line"><span class="spinner"></span><span>' +
+              esc(t("confirmRunning", { done: done, total: all })) +
+              '</span></div><div class="progress"><div class="progress-bar" style="width:' +
+              percent +
+              '%"></div></div>';
+            return (
+              '<div class="backdrop"><div class="modal" role="dialog" aria-modal="true"><div class="modal-head"><h2>' +
+              esc(t("actExecute")) +
+              '</h2></div><div class="modal-body">' +
+              body +
+              "</div></div></div>"
+            );
+          }
+          let chips = "";
+          if (actions.delete) chips += '<span class="chip chip--delete">' + esc(t("confirmDel", { n: actions.delete })) + "</span>";
+          if (actions.update) chips += '<span class="chip chip--update">' + esc(t("confirmUpd", { n: actions.update })) + "</span>";
+          if (actions.insert) chips += '<span class="chip chip--insert">' + esc(t("confirmIns", { n: actions.insert })) + "</span>";
+          body =
+            '<p class="confirm-lead">' +
+            esc(t("confirmLead", { table: targetLabel, conn: conn ? conn.name : connId, total: total })) +
+            '</p><div class="confirm-chips">' +
+            chips +
+            '</div><div class="notice notice--warn">' +
+            ICON.alert +
+            "<div>" +
+            esc(t("confirmTx")) +
+            '</div></div><label class="check-line"><input type="checkbox" class="checkbox" data-change="continue-on-error"' +
+            (state.continueOnError ? " checked" : "") +
+            "> " +
+            esc(t("confirmContinue")) +
+            "</label>";
+          return (
+            '<div class="backdrop" data-act="backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="' +
+            esc(t("confirmTitle")) +
+            '"><div class="modal-head"><h2>' +
+            esc(t("confirmTitle")) +
+            '</h2><button type="button" class="icon-btn icon-btn--plain" data-act="close-modal" aria-label="' +
+            esc(t("modalClose")) +
+            '">' +
+            ICON.x +
+            '</button></div><div class="modal-body">' +
+            body +
+            '</div><div class="modal-foot"><div class="grow"></div><button type="button" class="btn btn--ghost" data-act="close-modal">' +
+            esc(t("confirmCancel")) +
+            '</button><button type="button" class="btn btn--danger" data-act="confirm-execute">' +
+            ICON.play +
+            esc(t("confirmRun")) +
+            "</button></div></div></div>"
+          );
+        }
+
+        // ------------------------------------------------------------------
+        // actions
+        // ------------------------------------------------------------------
+        async function handleAct(act, target) {
+          switch (act) {
+            case "refresh-connections":
+              await refreshConnections(true);
+              return;
+            case "dismiss-error":
+              state.error = "";
+              render();
+              return;
+            case "goto": {
+              if (state.busy) return;
+              const step = Number(target.dataset.step);
+              if (step === 2 && !(canProceed() || state.pairs.length)) return;
+              if (step === 3 && !state.diff) return;
+              state.step = step;
+              state.error = "";
+              if (step !== 2) state.mappingError = "";
+              render();
+              scrollMainTop();
+              return;
+            }
+            case "swap":
+              swapSides();
+              return;
+            case "auto-map":
+              dropDiffQuietly();
+              refreshPairsFromMeta();
+              state.mappingError = "";
+              render();
+              return;
+            case "add-pair":
+              dropDiffQuietly();
+              state.pairs.push({ source: "", target: "", key: false });
+              state.mappingError = "";
+              render();
+              return;
+            case "remove-pair": {
+              dropDiffQuietly();
+              const index = Number(target.dataset.index);
+              state.pairs.splice(index, 1);
+              state.mappingError = "";
+              render();
+              return;
+            }
+            case "compare":
+              await runCompare();
+              return;
+            case "filter":
+              await changeFilter(target.dataset.filter);
+              return;
+            case "select-all":
+              await setSelection({ value: true });
+              return;
+            case "select-none":
+              await setSelection({ value: false });
+              return;
+            case "select-deletes":
+              await setSelection({ value: true, actions: ["delete"] });
+              return;
+            case "page-prev":
+              if (!state.diff || state.page.offset <= 0) return;
+              await loadPage(Math.max(0, state.page.offset - state.page.limit));
+              render();
+              return;
+            case "page-next":
+              if (!state.diff) return;
+              await loadPage(state.page.offset + state.page.limit);
+              render();
+              return;
+            case "preview":
+              await openPreview();
+              return;
+            case "execute":
+              openConfirm();
+              return;
+            case "execute-from-preview":
+              openConfirm();
+              return;
+            case "confirm-execute":
+              await runExecute();
+              return;
+            case "close-modal":
+              closeModal();
+              return;
+            case "backdrop":
+              closeModal();
+              return;
+            case "copy-sql":
+              await copySql();
+              return;
+            case "recompare":
+              await runCompare();
+              return;
+            case "discard":
+              await discardDiff();
+              return;
+            case "report-toggle":
+              state.reportCollapsed = !state.reportCollapsed;
+              render();
+              return;
+            default:
+              return;
+          }
+        }
+
+        // ------------------------------------------------------------------
+        // events
+        // ------------------------------------------------------------------
+        const app = document.getElementById("app");
+        const modalRoot = document.getElementById("modal-root");
+        function onAppClick(event) {
+          const target = event.target.closest("[data-act]");
+          if (!target) return;
+          const act = target.dataset.act;
+          if (act === "backdrop") {
+            if (event.target === target) closeModal();
+            return;
+          }
+          event.preventDefault();
+          Promise.resolve()
+            .then(() => handleAct(act, target))
+            .catch((err) => {
+              toast(errorText(err), "error");
+              render();
+            });
+        }
+        app.addEventListener("click", onAppClick);
+        modalRoot.addEventListener("click", onAppClick);
+
+        function onAppChange(event) {
+          const el = event.target.closest("[data-change]");
+          if (!el) return;
+          const kind = el.dataset.change;
+          Promise.resolve()
+            .then(async () => {
+              switch (kind) {
+                case "connection":
+                  await onConnectionChange(el.dataset.side, el.value);
+                  break;
+                case "namespace":
+                  await onNamespaceChange(el.dataset.side, el.value);
+                  break;
+                case "table":
+                  await onTableChange(el.dataset.side, el.value);
+                  break;
+                case "pair-source":
+                case "pair-target": {
+                  const index = Number(el.dataset.index);
+                  const pair = state.pairs[index];
+                  if (!pair) break;
+                  dropDiffQuietly();
+                  if (kind === "pair-source") pair.source = el.value;
+                  else pair.target = el.value;
+                  if (!pair.source || !pair.target) pair.key = false;
+                  state.mappingError = "";
+                  render();
+                  break;
+                }
+                case "key": {
+                  const pair = state.pairs[Number(el.dataset.index)];
+                  if (!pair) break;
+                  dropDiffQuietly();
+                  pair.key = !!el.checked;
+                  state.mappingError = "";
+                  break;
+                }
+                case "option": {
+                  dropDiffQuietly();
+                  state.options[el.dataset.option] = !!el.checked;
+                  state.mappingError = "";
+                  break;
+                }
+                case "option-max-rows": {
+                  const value = Number(el.value);
+                  if (isFinite(value) && value >= 1) state.options.maxRows = Math.min(1000000, Math.floor(value));
+                  dropDiffQuietly();
+                  render();
+                  break;
+                }
+                case "row-select":
+                  if (state.executed || state.busy) {
+                    render();
+                    break;
+                  }
+                  await onToggleRow(Number(el.dataset.id), el.checked);
+                  break;
+                case "page-select-all":
+                  if (state.executed || state.busy) {
+                    render();
+                    break;
+                  }
+                  await onPageSelectAll(el.checked);
+                  break;
+                case "page-size": {
+                  const size = Number(el.value) || 100;
+                  state.page.limit = size;
+                  await loadPage(0);
+                  render();
+                  break;
+                }
+                case "continue-on-error":
+                  state.continueOnError = !!el.checked;
+                  break;
+                default:
+                  break;
+              }
+            })
+            .catch((err) => {
+              toast(errorText(err), "error");
+              render();
+            });
+        }
+        app.addEventListener("change", onAppChange);
+        modalRoot.addEventListener("change", onAppChange);
+
+        app.addEventListener("input", (event) => {
+          const el = event.target.closest("[data-input]");
+          if (!el) return;
+          if (el.dataset.input === "filter") {
+            const side = el.dataset.side;
+            const s = state[side];
+            if (s && s.filter !== el.value) {
+              if (state.diff) dropDiffQuietly();
+              s.filter = el.value;
+            }
+          }
+        });
+
+        const toastRoot = document.getElementById("toast-root");
+        toastRoot.addEventListener("click", (event) => {
+          const item = event.target.closest("[data-toast-id]");
+          if (!item) return;
+          const id = Number(item.dataset.toastId);
+          const index = state.toasts.findIndex((entry) => entry.id === id);
+          if (index >= 0) {
+            state.toasts.splice(index, 1);
+            renderToastOnly();
+          }
+        });
+
+        window.addEventListener("keydown", (event) => {
+          if (event.key === "Escape") closeModal();
+        });
+
+        let refreshTimer = 0;
+        function scheduleRefresh() {
+          clearTimeout(refreshTimer);
+          refreshTimer = setTimeout(() => {
+            refreshConnections();
+          }, 220);
+        }
+
+        function setupEvents() {
+          const bridge = window.dbxPlugin;
+          if (!bridge || typeof bridge.onEvent !== "function") return;
+          bridge.onEvent((raw) => {
+            try {
+              if (!raw || typeof raw !== "object") return;
+              if (raw.type === "env") {
+                if (raw.locale) {
+                  state.locale = raw.locale;
+                  state.lang = langFromLocale(raw.locale);
+                  render();
+                }
+                return;
+              }
+              let method = "";
+              let params = {};
+              if (typeof raw.method === "string") {
+                method = raw.method;
+                params = raw.params || {};
+              } else if (raw.event && typeof raw.event === "object") {
+                method = raw.event.method || raw.event.name || "";
+                params = raw.event.params || raw.event.payload || {};
+              } else if (typeof raw.event === "string") {
+                method = raw.event;
+                params = raw.params || {};
+              } else if (raw.payload && typeof raw.payload === "object") {
+                method = raw.payload.method || "";
+                params = raw.payload.params || {};
+              }
+              if (method === "datasync/connections-changed") scheduleRefresh();
+              else if (method === "datasync/progress") onProgress(params);
+            } catch (err) {
+              /* ignore malformed events */
+            }
+          });
+        }
+
+        // ------------------------------------------------------------------
+        // boot
+        // ------------------------------------------------------------------
+        async function boot() {
+          state.lang = langFromLocale(navigator.language || "zh");
+          const bridge = window.dbxPlugin;
+          if (!bridge) {
+            state.fatal = t("fatalNoBridge");
+            state.booted = true;
+            render();
+            return;
+          }
+          render();
+          let ready = false;
+          try {
+            await Promise.race([
+              bridge.ready,
+              new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 8000)),
+            ]);
+            ready = true;
+          } catch (err) {
+            ready = false;
+          }
+          if (!ready) {
+            state.fatal = t("fatalNoHost");
+            state.booted = true;
+            render();
+            return;
+          }
+          state.locale = bridge.locale || state.locale;
+          state.lang = langFromLocale(state.locale);
+          setupEvents();
+          await refreshConnections();
+        }
+
+        boot().catch((err) => {
+          state.fatal = errorText(err);
+          state.booted = true;
+          render();
+        });
+      })();
+    </script>
+  </body>
+</html>

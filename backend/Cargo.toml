@@ -1,0 +1,25 @@
+[package]
+name = "dbx-plugin-dbx-data-sync"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+
+[workspace]
+
+[dependencies]
+dbx-plugin-sdk = { version = "0.1.0" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+mysql = { version = "28", default-features = false, features = ["default-rust", "native-tls"] }
+postgres = "0.19"
+postgres-native-tls = "0.5"
+native-tls = "0.2"
+rusqlite = { version = "0.44", features = ["bundled"] }
+
+# Keep plugin binaries close to the host app's size: default release settings
+# leave ~20MB of symbols and unoptimized generic code in an OpenDAL-sized backend.
+# panic stays "unwind" so the sidecar protocol can report panics as errors.
+[profile.release]
+strip = true
+lto = true
+codegen-units = 1
