@@ -125,6 +125,14 @@ seed(
   CREATE TABLE conflicts (id INTEGER PRIMARY KEY, email TEXT);
   INSERT INTO conflicts VALUES (1, 'dup@x.com'), (2, 'ok@x.com');
   CREATE TABLE empty_target (id INTEGER PRIMARY KEY, v TEXT);
+  CREATE TABLE batch_items (id INTEGER PRIMARY KEY, name TEXT, qty INTEGER);
+  INSERT INTO batch_items VALUES (1, 'pen', 5), (2, 'book', 2), (3, 'cup', 4);
+  CREATE TABLE batch_orders (id INTEGER PRIMARY KEY, item TEXT, amount NUMERIC);
+  INSERT INTO batch_orders VALUES (1, 'pen', 10), (2, 'book', 20);
+  CREATE TABLE batch_good (id INTEGER PRIMARY KEY, v TEXT);
+  INSERT INTO batch_good VALUES (1, 'new');
+  CREATE TABLE batch_fail (id INTEGER PRIMARY KEY, email TEXT);
+  INSERT INTO batch_fail VALUES (1, 'dup@x.com'), (3, 'new3@x.com');
   `,
 );
 
@@ -146,6 +154,14 @@ seed(
   CREATE TABLE conflicts (id INTEGER PRIMARY KEY, email TEXT UNIQUE);
   INSERT INTO conflicts VALUES (1, 'taken@x.com');
   CREATE TABLE empty_target (id INTEGER PRIMARY KEY, v TEXT);
+  CREATE TABLE batch_items (id INTEGER PRIMARY KEY, name TEXT, qty INTEGER);
+  INSERT INTO batch_items VALUES (2, 'book', 9), (3, 'cup', 4), (4, 'lamp', 1);
+  CREATE TABLE batch_orders (id INTEGER PRIMARY KEY, item TEXT, amount NUMERIC);
+  INSERT INTO batch_orders VALUES (1, 'pen', 10), (2, 'book', 15);
+  CREATE TABLE batch_good (id INTEGER PRIMARY KEY, v TEXT);
+  INSERT INTO batch_good VALUES (1, 'old');
+  CREATE TABLE batch_fail (id INTEGER PRIMARY KEY, email TEXT UNIQUE);
+  INSERT INTO batch_fail VALUES (1, 'old@x.com'), (2, 'dup@x.com'), (3, 'old3@x.com');
   `,
 );
 
@@ -164,7 +180,7 @@ try {
     host: { protocolVersions: [1], hostApiVersion: "1.0" },
   });
   assert.equal(init.protocolVersion, 1);
-  assert.deepEqual(init.plugin, { id: "com.dbxsync.datasync", version: "0.1.0" });
+  assert.deepEqual(init.plugin, { id: "com.dbxsync.datasync", version: "0.2.0" });
   assert.ok(init.capabilities.includes("connections"));
   pass("plugin/initialize handshake");
 
@@ -515,6 +531,240 @@ try {
   assert.equal(emptyRun.total, 0);
   assert.equal(emptyRun.rolledBack, false);
   pass("empty diff executes as a no-op");
+
+  // ---- multi-table batch: compare, preview, execute ----
+  const batchCompare = await sidecar.call("sync/compare_tables", {
+    tables: [
+      {
+        source: { connectionId: "src", namespace: "main", table: "batch_items" },
+        target: { connectionId: "dst", namespace: "main", table: "batch_items" },
+      },
+      {
+        source: { connectionId: "src", namespace: "main", table: "batch_orders" },
+        target: { connectionId: "dst", namespace: "main", table: "batch_orders" },
+      },
+      {
+        source: { connectionId: "src", namespace: "main", table: "batch_items" },
+        target: { connectionId: "dst", namespace: "main", table: "batch_items" },
+        pairs: [{ source: "name", target: "nope" }],
+      },
+    ],
+  });
+  assert.match(batchCompare.batchId, /^batch-\d+$/);
+  assert.equal(batchCompare.results.length, 3);
+  assert.equal(batchCompare.results[0].status, "ok");
+  assert.deepEqual(batchCompare.results[0].counts, { insert: 1, update: 1, delete: 1, same: 1, total: 4, changed: 3 });
+  assert.deepEqual(batchCompare.results[0].selectedByAction, { insert: 1, update: 1, delete: 0, total: 2 });
+  assert.equal(batchCompare.results[0].sourceConnectionId, "src");
+  assert.equal(batchCompare.results[0].targetConnectionId, "dst");
+  assert.equal(batchCompare.results[1].status, "ok");
+  assert.deepEqual(batchCompare.results[1].counts, { insert: 0, update: 1, delete: 0, same: 1, total: 2, changed: 1 });
+  assert.equal(batchCompare.results[2].status, "error");
+  assert.match(batchCompare.results[2].error, /Target column not found: nope/);
+  assert.deepEqual(batchCompare.results[2].sourceTable, { namespace: "main", table: "batch_items" });
+  assert.deepEqual(batchCompare.summary, {
+    tables: 3,
+    compared: 2,
+    failed: 1,
+    counts: { insert: 1, update: 2, delete: 1, same: 2, total: 6, changed: 4 },
+    selectedCount: 3,
+    elapsedMs: batchCompare.summary.elapsedMs,
+  });
+  const batchId = batchCompare.batchId;
+  const itemsDiffId = batchCompare.results[0].diffId;
+  pass("sync/compare_tables compares many tables and reports per-table errors");
+
+  const batchPreview = await sidecar.call("sync/preview_batch", { batchId, maxStatements: 2 });
+  assert.equal(batchPreview.totalStatements, 3);
+  assert.equal(batchPreview.returned, 2);
+  assert.equal(batchPreview.truncated, true);
+  assert.equal(batchPreview.dialect, "sqlite");
+  assert.equal(batchPreview.tables.length, 2);
+  assert.equal(batchPreview.tables[0].diffId, itemsDiffId);
+  assert.equal(batchPreview.tables[0].table, '"main"."batch_items"');
+  assert.equal(batchPreview.tables[0].totalStatements, 2);
+  assert.equal(batchPreview.tables[0].returned, 2);
+  assert.equal(batchPreview.tables[0].truncated, false);
+  assert.deepEqual(batchPreview.tables[0].statements, [
+    'UPDATE "main"."batch_items" SET "qty" = 2 WHERE "id" = 2;',
+    'INSERT INTO "main"."batch_items" ("id", "name", "qty") VALUES (1, \'pen\', 5);',
+  ]);
+  assert.equal(batchPreview.tables[1].table, '"main"."batch_orders"');
+  assert.equal(batchPreview.tables[1].totalStatements, 1);
+  assert.equal(batchPreview.tables[1].returned, 0);
+  assert.equal(batchPreview.tables[1].truncated, true);
+  assert.equal(batchPreview.tables[1].sql, "");
+  assert.match(batchPreview.sql, /^-- "main"\."batch_items" -> "main"\."batch_items" \(2 statement\(s\)\)\nUPDATE /);
+  assert.ok(batchPreview.sql.includes('INSERT INTO "main"."batch_items"'));
+  assert.ok(!batchPreview.sql.includes('"batch_orders"'));
+  const fullBatchPreview = await sidecar.call("sync/preview_batch", { batchId });
+  assert.equal(fullBatchPreview.totalStatements, 3);
+  assert.equal(fullBatchPreview.returned, 3);
+  assert.equal(fullBatchPreview.truncated, false);
+  assert.match(fullBatchPreview.sql, /-- "main"\."batch_orders" -> "main"\."batch_orders" \(1 statement\(s\)\)\nUPDATE "main"\."batch_orders" SET "amount" = 20 WHERE "id" = 2;$/);
+  pass("sync/preview_batch lists per-table SQL and truncates across tables");
+
+  let batchSelection = await sidecar.call("sync/select", { diffId: itemsDiffId, value: true, actions: ["delete"] });
+  assert.deepEqual(batchSelection.selectedByAction, { insert: 1, update: 1, delete: 1, total: 3 });
+  assert.equal((await sidecar.call("sync/preview_batch", { batchId })).totalStatements, 4);
+  await sidecar.call("sync/select", { diffId: itemsDiffId, value: false, actions: ["delete"] });
+  assert.equal((await sidecar.call("sync/preview_batch", { batchId })).totalStatements, 3);
+  pass("batch selection aggregates across tables");
+
+  const batchRun = await sidecar.call("sync/execute_batch", { batchId, continueOnError: false });
+  assert.equal(batchRun.success, true);
+  assert.equal(batchRun.total, 3);
+  assert.equal(batchRun.executed, 3);
+  assert.equal(batchRun.failed, 0);
+  assert.equal(batchRun.rolledBack, false);
+  assert.equal(batchRun.tables.length, 2);
+  assert.equal(batchRun.tables[0].success, true);
+  assert.equal(batchRun.tables[0].total, 2);
+  assert.equal(batchRun.tables[1].success, true);
+  assert.equal(batchRun.tables[1].total, 1);
+  const batchProgress = sidecar.events.filter(
+    (event) => event.method === "datasync/progress" && event.params.kind === "execute" && event.params.batchId === batchId,
+  );
+  assert.ok(batchProgress.length >= 2);
+  assert.equal(batchProgress.at(-1).params.overallDone, 3);
+  assert.equal(batchProgress.at(-1).params.overallTotal, 3);
+  db = new DatabaseSync(targetPath);
+  assert.deepEqual(
+    db.prepare("SELECT id, name, qty FROM batch_items ORDER BY id").all().map((row) => ({ ...row })),
+    [
+      { id: 1, name: "pen", qty: 5 },
+      { id: 2, name: "book", qty: 2 },
+      { id: 3, name: "cup", qty: 4 },
+      { id: 4, name: "lamp", qty: 1 },
+    ],
+  );
+  assert.equal(db.prepare("SELECT amount FROM batch_orders WHERE id = 2").get().amount, 20);
+  db.close();
+  pass("sync/execute_batch runs each table in its own transaction");
+
+  // Re-compare: only the opt-in delete remains in batch_items.
+  const batchAgain = await sidecar.call("sync/compare_tables", {
+    tables: [
+      {
+        source: { connectionId: "src", namespace: "main", table: "batch_items" },
+        target: { connectionId: "dst", namespace: "main", table: "batch_items" },
+      },
+      {
+        source: { connectionId: "src", namespace: "main", table: "batch_orders" },
+        target: { connectionId: "dst", namespace: "main", table: "batch_orders" },
+      },
+    ],
+  });
+  assert.equal(batchAgain.summary.selectedCount, 0);
+  assert.deepEqual(batchAgain.results[0].counts, { insert: 0, update: 0, delete: 1, same: 3, total: 4, changed: 1 });
+  assert.deepEqual(batchAgain.results[1].counts, { insert: 0, update: 0, delete: 0, same: 2, total: 2, changed: 0 });
+  const noSelectionRun = await sidecar.call("sync/execute_batch", { batchId: batchAgain.batchId });
+  assert.equal(noSelectionRun.success, true);
+  assert.equal(noSelectionRun.total, 0);
+  assert.equal(noSelectionRun.tables.length, 0);
+  assert.equal((await sidecar.call("sync/preview_batch", { batchId: batchAgain.batchId })).totalStatements, 0);
+  await sidecar.call("sync/select", { diffId: batchAgain.results[0].diffId, value: true, actions: ["delete"] });
+  const deleteRun = await sidecar.call("sync/execute_batch", { batchId: batchAgain.batchId });
+  assert.equal(deleteRun.success, true);
+  assert.equal(deleteRun.total, 1);
+  assert.equal(deleteRun.tables.length, 1);
+  db = new DatabaseSync(targetPath);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM batch_items WHERE id = 4").get().n, 0);
+  db.close();
+  const batchClean = await sidecar.call("sync/compare_tables", {
+    tables: [
+      {
+        source: { connectionId: "src", table: "batch_items" },
+        target: { connectionId: "dst", table: "batch_items" },
+      },
+      {
+        source: { connectionId: "src", table: "batch_orders" },
+        target: { connectionId: "dst", table: "batch_orders" },
+      },
+    ],
+  });
+  assert.equal(batchClean.summary.counts.changed, 0);
+  assert.equal(batchClean.summary.selectedCount, 0);
+  pass("batch compare again, opt-in delete and empty batch execute");
+
+  // ---- batch failures: per-table rollback, then continueOnError ----
+  const batchFail = await sidecar.call("sync/compare_tables", {
+    tables: [
+      {
+        source: { connectionId: "src", table: "batch_good" },
+        target: { connectionId: "dst", table: "batch_good" },
+      },
+      {
+        source: { connectionId: "src", table: "batch_fail" },
+        target: { connectionId: "dst", table: "batch_fail" },
+      },
+    ],
+  });
+  assert.equal(batchFail.summary.tables, 2);
+  assert.equal(batchFail.summary.failed, 0);
+  assert.equal(batchFail.results[0].selectedCount, 1);
+  assert.equal(batchFail.results[1].selectedCount, 2);
+  const firstFail = await sidecar.call("sync/execute_batch", { batchId: batchFail.batchId, continueOnError: false });
+  assert.equal(firstFail.success, false);
+  assert.equal(firstFail.total, 3);
+  assert.equal(firstFail.executed, 1);
+  assert.equal(firstFail.failed, 1);
+  assert.equal(firstFail.rolledBack, true);
+  assert.equal(firstFail.tables.length, 2);
+  assert.equal(firstFail.tables[0].success, true);
+  assert.equal(firstFail.tables[0].executed, 1);
+  assert.equal(firstFail.tables[1].success, false);
+  assert.equal(firstFail.tables[1].executed, 0);
+  assert.equal(firstFail.tables[1].failed, 1);
+  assert.equal(firstFail.tables[1].rolledBack, true);
+  assert.equal(firstFail.tables[1].errors.length, 1);
+  assert.equal(firstFail.tables[1].errors[0].index, 0);
+  assert.equal(firstFail.tables[1].errors[0].action, "update");
+  assert.match(firstFail.tables[1].errors[0].message, /UNIQUE constraint failed/i);
+  db = new DatabaseSync(targetPath);
+  assert.equal(db.prepare("SELECT v FROM batch_good WHERE id = 1").get().v, "new");
+  assert.equal(db.prepare("SELECT email FROM batch_fail WHERE id = 1").get().email, "old@x.com");
+  assert.equal(db.prepare("SELECT email FROM batch_fail WHERE id = 3").get().email, "old3@x.com");
+  db.close();
+  pass("batch execute commits successful tables and rolls back only the failed table");
+
+  const secondFail = await sidecar.call("sync/execute_batch", { batchId: batchFail.batchId, continueOnError: true });
+  assert.equal(secondFail.success, false);
+  assert.equal(secondFail.total, 3);
+  assert.equal(secondFail.executed, 2);
+  assert.equal(secondFail.failed, 1);
+  assert.equal(secondFail.rolledBack, false);
+  assert.equal(secondFail.continueOnError, true);
+  assert.equal(secondFail.tables[1].rolledBack, false);
+  assert.equal(secondFail.tables[1].executed, 1);
+  assert.equal(secondFail.tables[1].failed, 1);
+  db = new DatabaseSync(targetPath);
+  assert.equal(db.prepare("SELECT email FROM batch_fail WHERE id = 1").get().email, "old@x.com");
+  assert.equal(db.prepare("SELECT email FROM batch_fail WHERE id = 3").get().email, "new3@x.com");
+  db.close();
+  pass("batch continueOnError keeps successful statements of a table");
+
+  // ---- batch validation, discard and expiry ----
+  const emptyBatch = await sidecar.callError("sync/compare_tables", { tables: [] });
+  assert.equal(emptyBatch.code, -32602);
+  const malformedBatch = await sidecar.callError("sync/compare_tables", {});
+  assert.equal(malformedBatch.code, -32602);
+  const tooManyTables = await sidecar.callError("sync/compare_tables", {
+    tables: Array.from({ length: 21 }, () => ({
+      source: { connectionId: "src", table: "batch_items" },
+      target: { connectionId: "dst", table: "batch_items" },
+    })),
+  });
+  assert.equal(tooManyTables.code, -32602);
+  assert.match(tooManyTables.message, /At most 20 tables/);
+  await sidecar.call("sync/discard_batch", { batchId });
+  const expiredDiff = await sidecar.callError("sync/page", { diffId: itemsDiffId });
+  assert.equal(expiredDiff.code, -32000);
+  assert.match(expiredDiff.message, /expired/i);
+  const expiredBatch = await sidecar.callError("sync/preview_batch", { batchId });
+  assert.equal(expiredBatch.code, -32000);
+  assert.match(expiredBatch.message, /expired/i);
+  pass("batch validation, discard and expiry");
 
   // ---- discard and expiry ----
   await sidecar.call("sync/discard", { diffId });

@@ -1,14 +1,14 @@
 {
   "name": "DBX Data Sync",
-  "description": "Compare and synchronize table data between databases, like Navicat Data Synchronization.",
+  "description": "Compare and synchronize data across multiple tables between databases, like Navicat Data Synchronization.",
   "icon": "assets/plugin.svg",
   "license": "Apache-2.0",
-  "releaseNotes": "Initial release: compare tables between MySQL / MariaDB, PostgreSQL and SQLite connections; map columns and match keys; review paged insert / update / delete diffs; preview SQL; execute in a single transaction with rollback or savepoint-based continue-on-error; reports and bilingual UI.",
+  "releaseNotes": "Multi-table batch sync: select and pair multiple source / target tables at once, per-table column mapping and match keys, batch compare with diffs and selected counts across tables, per-table result cards and error reporting, combined SQL preview grouped by table, single confirmation and execution across tables (independent per-table transaction with rollback or savepoint-based continue-on-error), overall execution progress and per-table report.",
   "localizations": {
     "zh-CN": {
       "name": "DBX 数据同步",
-      "description": "对比两个数据库之间的表数据并同步差异，类似 Navicat 的数据同步功能。支持 MySQL / MariaDB、PostgreSQL 与 SQLite。",
-      "releaseNotes": "首个版本：支持 MySQL / MariaDB、PostgreSQL、SQLite 之间的表数据比对与同步；列映射与匹配键；分页差异网格；SQL 预览；单事务执行（失败回滚或保存点续跑）；执行报告与中英文界面。"
+      "description": "一次对比并同步两个数据库中的多张表数据，类似 Navicat 的数据同步功能。支持 MySQL / MariaDB、PostgreSQL 与 SQLite。",
+      "releaseNotes": "多表批量同步：一次勾选并配对多张源表与目标表；逐表列映射与匹配键；批量比对并汇总各表差异与勾选数；按表结果卡片与错误提示；按表分组的合并 SQL 预览；一次确认并跨表执行（每表独立事务，失败回滚或保存点续跑）；总进度与逐表执行报告。"
     }
   }
 }

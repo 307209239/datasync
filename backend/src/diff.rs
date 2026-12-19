@@ -317,6 +317,7 @@ impl DiffResult {
             "diffId": self.id,
             "counts": self.counts.to_json(),
             "selectedCount": self.selected_changes(),
+            "selectedByAction": self.selected_by_action(),
             "sourceRows": self.source_rows,
             "targetRows": self.target_rows,
             "elapsedMs": self.elapsed_ms,

@@ -1324,6 +1324,314 @@
         transition: width 0.2s ease;
       }
 
+      /* ---------- multi-table additions ---------- */
+      .table-picker {
+        border: 1px solid var(--border);
+        border-radius: 9px;
+        background: var(--bg-soft);
+        overflow: hidden;
+      }
+      .table-list {
+        max-height: 196px;
+        overflow: auto;
+        padding: 4px;
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+      }
+      .table-list-empty {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 12px 10px;
+      }
+      .table-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 5px 8px;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 12.5px;
+        user-select: none;
+      }
+      .table-item:hover {
+        background: var(--bg-mute);
+      }
+      .table-item.is-checked {
+        background: color-mix(in srgb, var(--primary) 9%, transparent);
+        font-weight: 550;
+      }
+      .table-item .table-name {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .table-kind {
+        margin-left: auto;
+        font-size: 10.5px;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .table-pair-table {
+        min-width: 480px;
+      }
+      .table-pair-table .c-idx {
+        width: 40px;
+        text-align: center;
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+      }
+      .table-pair-table .c-ops {
+        width: 52px;
+      }
+      .table-pairs-empty {
+        padding: 14px 6px;
+      }
+      .pair-tabs {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+        margin-bottom: 12px;
+      }
+      .pair-tab {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 28px;
+        padding: 0 10px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--bg-soft);
+        color: var(--fg);
+        font: inherit;
+        font-size: 12px;
+        font-weight: 550;
+        cursor: pointer;
+        max-width: 280px;
+      }
+      .pair-tab:hover {
+        border-color: var(--border-strong);
+      }
+      .pair-tab.is-active {
+        border-color: var(--primary);
+        background: color-mix(in srgb, var(--primary) 10%, transparent);
+        color: var(--primary);
+      }
+      .pair-tab.is-error {
+        border-color: color-mix(in srgb, var(--c-delete) 48%, transparent);
+      }
+      .pair-tab-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .pair-tab-err {
+        color: var(--c-delete);
+        font-weight: 700;
+      }
+      .result-summary {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+      }
+      .result-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 12px;
+      }
+      .result-card {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 5px;
+        padding: 8px 10px;
+        border-radius: 9px;
+        border: 1px solid var(--border);
+        background: var(--bg-soft);
+        color: var(--fg);
+        font: inherit;
+        cursor: pointer;
+        text-align: left;
+        min-width: 150px;
+        max-width: 280px;
+      }
+      .result-card:hover {
+        border-color: var(--border-strong);
+      }
+      .result-card.is-active {
+        border-color: var(--primary);
+        background: color-mix(in srgb, var(--primary) 7%, var(--bg));
+        box-shadow: inset 0 0 0 1px var(--primary);
+      }
+      .result-card--error {
+        border-color: color-mix(in srgb, var(--c-delete) 38%, transparent);
+      }
+      .result-card-head {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        flex-wrap: wrap;
+        max-width: 100%;
+        font-size: 12.5px;
+        font-weight: 600;
+      }
+      .result-card-name {
+        max-width: 112px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .result-card-head .arrow {
+        display: inline-flex;
+        color: var(--muted);
+      }
+      .result-card-meta {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        font-size: 11px;
+        color: var(--muted);
+      }
+      .result-sel {
+        color: var(--primary);
+        font-size: 11px;
+        font-weight: 600;
+      }
+      .mini-stat {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 11px;
+        font-weight: 550;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .mini-stat .dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+      .mini--insert {
+        color: var(--c-insert);
+      }
+      .mini--update {
+        color: var(--c-update);
+      }
+      .mini--delete {
+        color: var(--c-delete);
+      }
+      .mini--same {
+        color: var(--c-same);
+      }
+      .mini--error {
+        color: var(--c-delete);
+      }
+      .table-error-card {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .table-error-title {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        font-weight: 650;
+        font-size: 13px;
+        color: var(--c-delete);
+      }
+      .table-error-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .same-state--compact {
+        padding: 22px 16px;
+      }
+      .confirm-table-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .confirm-table-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        padding: 8px 10px;
+        border: 1px solid var(--border);
+        border-radius: 9px;
+        background: var(--bg-soft);
+      }
+      .confirm-table-name {
+        font-weight: 600;
+        font-size: 12.5px;
+      }
+      .preview-section {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .preview-section-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .table-report {
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        padding: 10px 12px;
+        border: 1px solid var(--border);
+        border-radius: 9px;
+        background: var(--bg-soft);
+      }
+      .table-report.is-failed {
+        border-color: color-mix(in srgb, var(--c-delete) 25%, transparent);
+      }
+      .table-report-head {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .table-report-name {
+        font-weight: 650;
+        font-size: 12.5px;
+      }
+      .table-report-status {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 650;
+      }
+      .table-report-status.is-ok {
+        color: var(--c-insert);
+        background: var(--c-insert-bg);
+      }
+      .table-report-status.is-warn {
+        color: var(--c-update);
+        background: var(--c-update-bg);
+      }
+      .table-report-status.is-error {
+        color: var(--c-delete);
+        background: var(--c-delete-bg);
+      }
+
       @media (max-width: 820px) {
         .pickers {
           grid-template-columns: minmax(0, 1fr);
@@ -1387,11 +1695,29 @@
             metaNone: "尚未选择表",
             swapTitle: "交换源表与目标表",
             next: "下一步：列映射",
-            nextDisabled: "请先为源表和目标表选择表",
+            nextDisabled: "请先为每个表对选择源表和目标表",
             back: "上一步",
+            tablesTitle: "表配对",
+            tablesHint:
+              "在左右两栏勾选表即可自动配对同名表；也可以逐对调整目标表。支持一次比对并同步多张表。",
+            autoPair: "自动匹配",
+            addTablePair: "添加表对",
+            emptyTablePairs:
+              "还没有表配对。请在左右两栏勾选表，或点击“自动匹配”按同名表批量配对。",
+            tableListEmpty: "该数据库中没有表或视图",
+            pickSourceTable: "选择源表…",
+            pickTargetTable: "选择目标表…",
+            tableCountHint: "共 {total} 张表 · 已选 {n} 张",
+            tableListLabel: "表列表",
+            pairCount: "共 {n} 个表对",
+            removeTablePair: "移除表对",
+            tablePairSource: "源表",
+            tablePairTarget: "目标表",
+            errNoTablePairs: "请至少添加一个表对。",
+            errIncompleteTablePair: "表对 {row}：请同时选择源表和目标表。",
             mapTitle: "列映射与匹配键",
             mapHint:
-              "为每一对列指定源列与目标列。勾选“匹配键”的列用于在两表之间定位同一行，通常选择主键或唯一键。",
+              "为每张表确认列映射与匹配键，切换上方表标签可逐表调整。默认已按同名列自动匹配，源表主键对应的列会自动设为匹配键。",
             autoMap: "自动匹配",
             addPair: "添加列映射",
             remove: "删除映射",
@@ -1403,14 +1729,18 @@
             pickColumn: "未映射",
             mapEmpty: "还没有列映射。点击“自动匹配”按同名列生成映射，或手动添加。",
             unmappedSource: "以下源列尚未映射，将被忽略：{list}",
+            loadingMeta: "正在加载列信息…",
+            metaLoadFailed: "无法读取表的列信息：{msg}",
             optTitle: "比较选项",
             optTrim: "忽略尾随空格",
             optCase: "忽略大小写",
             optNull: "NULL 视为空字符串",
             optMaxRows: "最大读取行数",
             optMaxRowsHint: "单表超过该行数时停止比对（1 ~ 1,000,000），大表可配合过滤条件使用。",
-            optFilterHint: "过滤条件分别作用于源表和目标表的查询（SQL WHERE 语法，不含 WHERE 关键字）。",
+            optFilterHint: "过滤条件分别作用于该侧所有已选表的查询（SQL WHERE 语法，不含 WHERE 关键字）。",
             compare: "开始比对",
+            compareN: "开始比对（{n} 张表）",
+            compareNComparing: "正在比对 {n} 张表…",
             comparing: "正在比对…",
             errIncompletePair: "第 {row} 行：请同时选择源列和目标列。",
             errDupSource: "源列“{name}”被映射了多次。",
@@ -1420,6 +1750,17 @@
             errBadMaxRows: "最大读取行数必须在 1 到 1,000,000 之间。",
             diffTitle: "差异结果",
             diffStats: "源表 {s} 行 · 目标表 {t} 行 · 耗时 {ms} ms",
+            resultStats: "{tables} 张表 · 源 {s} 行 · 目标 {t} 行 · 耗时 {ms} ms",
+            resultTables: "结果表（{n}）",
+            resultTableError: "比对失败",
+            resultTableErrorHint:
+              "该表无法比对。请检查列映射、匹配键、过滤条件或行数上限后重新比对。",
+            resultSelectedBadge: "已选 {n}",
+            currentTable: "当前表",
+            allTablesSame: "所有表的数据完全一致",
+            allTablesSameBody: "没有发现需要同步的差异，无需执行任何语句。",
+            someTablesSame: "当前表没有差异",
+            someTablesSameBody: "这张表的数据已经一致，可切换到其他表查看或直接执行同步。",
             tabAll: "全部",
             tabDiff: "仅差异",
             tabSelected: "已选",
@@ -1430,6 +1771,9 @@
             selAll: "全选",
             selNone: "全不选",
             selDeletes: "勾选全部删除",
+            curAll: "全选当前表",
+            curNone: "全不选当前表",
+            curDeletes: "当前表勾选删除",
             actPreview: "预览 SQL",
             actExecute: "执行同步",
             actExecuteN: "执行同步（{n}）",
@@ -1449,10 +1793,19 @@
             warnTitle: "注意事项",
             reportOk: "同步成功",
             reportPartial: "部分语句执行失败",
+            reportPartialBatch: "部分表执行失败",
+            reportAllFailed: "执行失败，相关表已回滚",
             reportRolledBack: "执行失败，事务已回滚",
             reportFail: "执行失败",
             reportStats: "共 {total} 条语句 · 成功 {executed} · 失败 {failed} · 耗时 {ms} ms",
+            reportStatsBatch: "共 {tables} 张表 · {total} 条语句 · 成功 {executed} · 失败 {failed} · 耗时 {ms} ms",
+            reportTableStats: "{total} 条语句 · 成功 {executed} · 失败 {failed} · 耗时 {ms} ms",
+            reportTableOk: "成功",
+            reportTableRolledBack: "已回滚",
+            reportTablePartial: "部分失败",
+            reportTableFailed: "失败",
             reportRolledNote: "所有更改已回滚，目标表保持同步前的状态。",
+            reportRolledNoteBatch: "执行失败表的事务已回滚，保持同步前的状态；执行成功的表不受影响。",
             reportContinueNote: "执行成功的语句已提交，失败语句未生效。",
             reportErrors: "错误列表",
             reportTruncated: "仅显示前 {n} 条错误。",
@@ -1463,6 +1816,9 @@
             reportRecompare: "重新比对",
             previewTitle: "同步 SQL 预览",
             previewInfo: "目标表 {table} · {dialect} · 共 {total} 条语句",
+            previewInfoBatch: "共 {tables} 张表 · {dialect} · 共 {total} 条语句",
+            previewSectionInfo: "目标表 {table} · {dialect} · {total} 条语句",
+            previewSectionEmpty: "该表的语句未包含在预览中，执行时仍会执行。",
             previewTrunc: "仅预览前 {shown} 条语句（共 {total} 条），执行时仍会执行全部已勾选的语句。",
             previewCopy: "复制 SQL",
             previewCopied: "已复制",
@@ -1471,10 +1827,13 @@
             previewRunning: "正在生成 SQL…",
             confirmTitle: "确认执行同步",
             confirmLead: "即将在 {table}（连接：{conn}）上执行 {total} 条语句：",
+            confirmLeadBatch: "即将在 {tables} 张表上执行 {total} 条语句：",
             confirmDel: "删除 {n} 行",
             confirmUpd: "更新 {n} 行",
             confirmIns: "新增 {n} 行",
             confirmTx: "所有语句在同一个事务中执行；任意一条失败都会回滚全部更改。",
+            confirmTxBatch:
+              "每张表在各自的目标连接上以独立事务执行；单表内任意一条语句失败都会回滚该表的所有更改，其他表不受影响。",
             confirmContinue: "某条语句失败时继续执行其余语句（逐条保存点，已成功的语句会提交）",
             confirmCancel: "取消",
             confirmRun: "确认执行",
@@ -1524,11 +1883,29 @@
             metaNone: "No table selected",
             swapTitle: "Swap source and target",
             next: "Next: column mapping",
-            nextDisabled: "Pick a table on both sides first",
+            nextDisabled: "Complete the source and target table of every pair first",
             back: "Back",
+            tablesTitle: "Table mapping",
+            tablesHint:
+              "Check tables on either side to pair same-name tables automatically, or adjust each pair manually. Compare and synchronize multiple tables at once.",
+            autoPair: "Auto match",
+            addTablePair: "Add table pair",
+            emptyTablePairs:
+              "No table pairs yet. Check tables on either side, or click Auto match to pair tables with the same name.",
+            tableListEmpty: "No tables or views in this database",
+            pickSourceTable: "Select source table…",
+            pickTargetTable: "Select target table…",
+            tableCountHint: "{total} tables · {n} selected",
+            tableListLabel: "Table list",
+            pairCount: "{n} table pairs",
+            removeTablePair: "Remove table pair",
+            tablePairSource: "Source table",
+            tablePairTarget: "Target table",
+            errNoTablePairs: "Add at least one table pair.",
+            errIncompleteTablePair: "Table pair {row}: choose both a source and a target table.",
             mapTitle: "Column mapping & match key",
             mapHint:
-              "Choose the source and target column for each pair. Columns marked as match key identify the same row in both tables — usually the primary key or a unique key.",
+              "Confirm the column mapping and match key for each table; switch table tabs above to adjust them one by one. Same-name columns are matched automatically and the source primary key is pre-selected as the match key.",
             autoMap: "Auto match",
             addPair: "Add column pair",
             remove: "Remove pair",
@@ -1540,6 +1917,8 @@
             pickColumn: "Not mapped",
             mapEmpty: "No column pairs yet. Use Auto match to pair columns with the same name, or add a pair manually.",
             unmappedSource: "Unmapped source columns will be ignored: {list}",
+            loadingMeta: "Loading columns…",
+            metaLoadFailed: "Could not read table columns: {msg}",
             optTitle: "Comparison options",
             optTrim: "Ignore trailing spaces",
             optCase: "Ignore letter case",
@@ -1548,8 +1927,10 @@
             optMaxRowsHint:
               "Comparison stops when a table exceeds this limit (1 – 1,000,000). Combine with filters for large tables.",
             optFilterHint:
-              "Filters run against the source and target queries separately (SQL WHERE syntax, without the WHERE keyword).",
+              "Filters run against the queries of every selected table on that side (SQL WHERE syntax, without the WHERE keyword).",
             compare: "Start comparison",
+            compareN: "Compare {n} table(s)",
+            compareNComparing: "Comparing {n} table(s)…",
             comparing: "Comparing…",
             errIncompletePair: "Row {row}: choose both a source and a target column.",
             errDupSource: 'Source column "{name}" is mapped more than once.',
@@ -1559,6 +1940,17 @@
             errBadMaxRows: "Max rows must be between 1 and 1,000,000.",
             diffTitle: "Comparison result",
             diffStats: "Source {s} rows · Target {t} rows · {ms} ms",
+            resultStats: "{tables} tables · source {s} rows · target {t} rows · {ms} ms",
+            resultTables: "Tables ({n})",
+            resultTableError: "Comparison failed",
+            resultTableErrorHint:
+              "This table could not be compared. Check the column mapping, match key, filters and row limit, then compare again.",
+            resultSelectedBadge: "{n} selected",
+            currentTable: "Current table",
+            allTablesSame: "All tables match",
+            allTablesSameBody: "No differences were found — there is nothing to synchronize.",
+            someTablesSame: "This table has no differences",
+            someTablesSameBody: "This table already matches. Switch to another table or execute the sync directly.",
             tabAll: "All",
             tabDiff: "Differences",
             tabSelected: "Selected",
@@ -1569,6 +1961,9 @@
             selAll: "Select all",
             selNone: "Select none",
             selDeletes: "Select all deletes",
+            curAll: "Select current",
+            curNone: "Clear current",
+            curDeletes: "Select current deletes",
             actPreview: "Preview SQL",
             actExecute: "Execute sync",
             actExecuteN: "Execute sync ({n})",
@@ -1587,11 +1982,20 @@
             sameBody: "No differences were found — there is nothing to synchronize.",
             warnTitle: "Notes",
             reportOk: "Sync completed",
-            reportPartial: "Sync completed with failed statements",
+            reportPartial: "Some statements failed",
+            reportPartialBatch: "Some tables failed",
+            reportAllFailed: "Sync failed — transactions rolled back",
             reportRolledBack: "Sync failed — transaction rolled back",
             reportFail: "Sync failed",
             reportStats: "{total} statements · {executed} succeeded · {failed} failed · {ms} ms",
+            reportStatsBatch: "{tables} tables · {total} statements · {executed} succeeded · {failed} failed · {ms} ms",
+            reportTableStats: "{total} statements · {executed} succeeded · {failed} failed · {ms} ms",
+            reportTableOk: "OK",
+            reportTableRolledBack: "Rolled back",
+            reportTablePartial: "Partial failure",
+            reportTableFailed: "Failed",
             reportRolledNote: "All changes were rolled back; the target table is unchanged.",
+            reportRolledNoteBatch: "Failed tables were rolled back to their previous state; tables that succeeded are unaffected.",
             reportContinueNote: "Successful statements were committed; failed statements had no effect.",
             reportErrors: "Errors",
             reportTruncated: "Showing the first {n} errors only.",
@@ -1602,6 +2006,9 @@
             reportRecompare: "Compare again",
             previewTitle: "Sync SQL preview",
             previewInfo: "Target {table} · {dialect} · {total} statements",
+            previewInfoBatch: "{tables} tables · {dialect} · {total} statements",
+            previewSectionInfo: "Target {table} · {dialect} · {total} statements",
+            previewSectionEmpty: "Statements for this table are not included in the preview; execution still runs them.",
             previewTrunc:
               "Showing the first {shown} of {total} statements. Execution still runs every selected statement.",
             previewCopy: "Copy SQL",
@@ -1611,10 +2018,13 @@
             previewRunning: "Generating SQL…",
             confirmTitle: "Confirm sync",
             confirmLead: "Run {total} statement(s) against {table} (connection: {conn}):",
+            confirmLeadBatch: "Run {total} statement(s) across {tables} table(s):",
             confirmDel: "Delete {n} row(s)",
             confirmUpd: "Update {n} row(s)",
             confirmIns: "Insert {n} row(s)",
             confirmTx: "All statements run in a single transaction. If any statement fails, every change is rolled back.",
+            confirmTxBatch:
+              "Each table runs in its own transaction on its target connection. If any statement fails, that table's changes are rolled back; other tables are not affected.",
             confirmContinue:
               "Keep going after a failed statement (savepoint per statement; successful statements are committed)",
             confirmCancel: "Cancel",
@@ -1697,13 +2107,24 @@
             connectionId: "",
             namespace: "",
             nsKind: "database",
-            table: "",
-            filter: "",
-            namespaces: [],
             tables: [],
-            meta: null,
+            namespaces: [],
+            filter: "",
             token: 0,
             loading: false,
+          };
+        }
+
+        function newTablePair(source, target) {
+          return {
+            source: source || "",
+            target: target || "",
+            srcMeta: null,
+            tgtMeta: null,
+            columns: null,
+            loading: false,
+            metaError: "",
+            mappingError: "",
           };
         }
 
@@ -1732,14 +2153,19 @@
           step: 1,
           source: emptySide(),
           target: emptySide(),
-          pairs: [],
+          tablePairs: [],
+          currentPairIndex: 0,
           options: { trimSpaces: false, ignoreCase: false, nullEqualsEmpty: false, maxRows: 100000 },
           mappingError: "",
+          mappingErrorPair: -1,
           busy: "",
           error: "",
+          batch: null,
+          currentResult: 0,
           diff: null,
           diffScope: null,
           page: defaultPage(100),
+          executed: false,
           preview: null,
           previewLoading: false,
           copiedAt: 0,
@@ -1791,18 +2217,36 @@
           const db = c.dialect === "sqlite" ? baseName(c.database) : c.database || "";
           return c.name + " · " + c.dialect + (db ? " · " + db : "");
         }
-        function shortTable(side) {
-          const s = state[side];
-          return (s.namespace ? s.namespace + "." : "") + s.table;
+        function tableLabelFor(connectionId, namespace, table) {
+          const conn = selectedConn(connectionId);
+          const ns = namespace || "";
+          return (conn ? conn.name : connectionId) + " · " + (ns ? ns + "." : "") + (table || "");
+        }
+        function currentPair() {
+          const pair = state.tablePairs[state.currentPairIndex];
+          return pair || null;
         }
         function scopeTableLabel(side) {
-          const scope = state.diffScope && state.diffScope[side];
+          if (state.step === 3 && state.diffScope) {
+            const scope = state.diffScope[side] || {};
+            return tableLabelFor(scope.connectionId, scope.namespace, scope.table);
+          }
+          const pair = currentPair();
+          if (!pair) return "";
           const s = state[side];
-          const connId = (scope && scope.connectionId) || s.connectionId;
-          const conn = selectedConn(connId);
-          const ns = (scope && scope.namespace) || s.namespace || "";
-          const table = (scope && scope.table) || s.table || "";
-          return (conn ? conn.name : connId) + " · " + (ns ? ns + "." : "") + table;
+          return tableLabelFor(s.connectionId, s.namespace, side === "source" ? pair.source : pair.target);
+        }
+        function sideFilter(side) {
+          return String(state[side].filter || "").trim();
+        }
+        function entryTableName(entry, side) {
+          const info = side === "source" ? entry.sourceTable : entry.targetTable;
+          if (!info) return "";
+          return (info.namespace ? info.namespace + "." : "") + (info.table || "");
+        }
+        function shortEntryTable(entry, side) {
+          const info = side === "source" ? entry.sourceTable : entry.targetTable;
+          return info && info.table ? info.table : "";
         }
 
         // ------------------------------------------------------------------
@@ -1859,22 +2303,37 @@
         }
 
         // ------------------------------------------------------------------
-        // diff lifecycle helpers
+        // batch lifecycle helpers
         // ------------------------------------------------------------------
-        function dropDiffQuietly() {
-          if (!state.diff) return;
-          const id = state.diff.diffId;
-          rpc("sync/discard", { diffId: id }).catch(() => {});
+        function discardBatchState(notify) {
+          const batchId = state.batch && state.batch.batchId;
+          state.batch = null;
           state.diff = null;
           state.diffScope = null;
+          state.currentResult = 0;
           state.report = null;
+          state.reportCollapsed = false;
           state.executed = false;
-          state.page = defaultPage(state.page.limit);
+          state.preview = null;
+          state.previewLoading = false;
+          state.confirmOpen = false;
+          state.copiedAt = 0;
+          state.executing = null;
+          state.page = defaultPage(state.page ? state.page.limit : 100);
+          if (batchId && notify) {
+            rpc("sync/discard_batch", { batchId: batchId }).catch(() => {});
+          }
         }
-        function invalidateDiff() {
-          dropDiffQuietly();
-          state.pairs = [];
-          state.mappingError = "";
+        function dropDiffQuietly() {
+          if (state.batch) {
+            discardBatchState(true);
+            return;
+          }
+          if (state.diff) {
+            state.diff = null;
+            state.diffScope = null;
+            state.page = defaultPage(state.page ? state.page.limit : 100);
+          }
         }
         function resetSide(side) {
           const fresh = emptySide();
@@ -1883,14 +2342,179 @@
           state[side] = fresh;
         }
         function canProceed() {
-          const s = state.source;
-          const d = state.target;
-          return !!(s.connectionId && s.table && s.meta && d.connectionId && d.table && d.meta);
+          if (!state.tablePairs.length) return false;
+          if (!state.source.tables.length || !state.target.tables.length) return false;
+          for (const pair of state.tablePairs) {
+            if (!pair.source || !pair.target) return false;
+            if (!state.source.tables.some((item) => item.name === pair.source)) return false;
+            if (!state.target.tables.some((item) => item.name === pair.target)) return false;
+          }
+          return true;
         }
         function normalizeStep() {
           if (!state.connections.length && state.step > 1) state.step = 1;
-          if (state.step === 3 && !state.diff) state.step = state.source.meta && state.target.meta ? 2 : 1;
-          if (state.step === 2 && !(state.source.meta && state.target.meta)) state.step = 1;
+          if (state.step === 3 && !state.batch) state.step = canProceed() ? 2 : 1;
+          if (state.step === 2 && !canProceed()) state.step = 1;
+        }
+        function ensureCurrentPairIndex() {
+          if (!state.tablePairs.length) {
+            state.currentPairIndex = 0;
+            return;
+          }
+          if (state.currentPairIndex < 0) state.currentPairIndex = 0;
+          if (state.currentPairIndex >= state.tablePairs.length) state.currentPairIndex = state.tablePairs.length - 1;
+        }
+
+        // ------------------------------------------------------------------
+        // table pairing helpers
+        // ------------------------------------------------------------------
+        function findTableMatch(name, tables) {
+          if (!name || !tables || !tables.length) return "";
+          const exact = tables.find((item) => item.name === name);
+          if (exact) return exact.name;
+          const lower = String(name).toLowerCase();
+          const matches = tables.filter((item) => String(item.name).toLowerCase() === lower);
+          return matches.length === 1 ? matches[0].name : "";
+        }
+        function matchTargetFor(sourceName) {
+          return findTableMatch(sourceName, state.target.tables);
+        }
+        function matchSourceFor(targetName) {
+          return findTableMatch(targetName, state.source.tables);
+        }
+        function targetNameUsed(name, exceptPair) {
+          if (!name) return false;
+          return state.tablePairs.some((pair) => pair !== exceptPair && pair.target === name);
+        }
+        function sourceNameUsed(name, exceptPair) {
+          if (!name) return false;
+          return state.tablePairs.some((pair) => pair !== exceptPair && pair.source === name);
+        }
+        function resetPairMapping(pair) {
+          pair.srcMeta = null;
+          pair.tgtMeta = null;
+          pair.columns = null;
+          pair.loading = false;
+          pair.metaError = "";
+          pair.mappingError = "";
+        }
+        function fillEmptyTargets() {
+          for (const pair of state.tablePairs) {
+            if (!pair.source || pair.target) continue;
+            const match = matchTargetFor(pair.source);
+            if (match && !targetNameUsed(match, pair)) {
+              pair.target = match;
+              resetPairMapping(pair);
+            }
+          }
+        }
+        function ensureDefaultPairs() {
+          fillEmptyTargets();
+          if (state.source.tables.length && !state.tablePairs.some((pair) => pair.source)) {
+            const first = state.source.tables[0].name;
+            if (!sourceNameUsed(first)) {
+              const match = matchTargetFor(first);
+              const tgt = match && !targetNameUsed(match) ? match : "";
+              state.tablePairs.push(newTablePair(first, tgt));
+            }
+          }
+          if (state.target.tables.length && !state.tablePairs.some((pair) => pair.target)) {
+            const firstTarget = state.target.tables[0].name;
+            if (!targetNameUsed(firstTarget)) {
+              const waiting = state.tablePairs.find((pair) => pair.source === firstTarget && !pair.target);
+              if (waiting) {
+                waiting.target = firstTarget;
+                resetPairMapping(waiting);
+              } else {
+                const sourceMatch = matchSourceFor(firstTarget);
+                const src = sourceMatch && !sourceNameUsed(sourceMatch) ? sourceMatch : "";
+                if (src || !state.tablePairs.some((pair) => pair.target === firstTarget)) {
+                  state.tablePairs.push(newTablePair(src, firstTarget));
+                }
+              }
+            }
+          }
+          fillEmptyTargets();
+          ensureCurrentPairIndex();
+        }
+        function autoPairAll() {
+          dropDiffQuietly();
+          fillEmptyTargets();
+          for (const item of state.source.tables) {
+            if (sourceNameUsed(item.name)) continue;
+            const match = matchTargetFor(item.name);
+            if (match && !targetNameUsed(match)) {
+              state.tablePairs.push(newTablePair(item.name, match));
+            }
+          }
+          state.mappingError = "";
+          state.mappingErrorPair = -1;
+          state.error = "";
+          ensureCurrentPairIndex();
+          render();
+        }
+        function toggleTable(side, name, checked) {
+          dropDiffQuietly();
+          if (side === "source") {
+            if (checked) {
+              if (!sourceNameUsed(name)) {
+                const match = matchTargetFor(name);
+                state.tablePairs.push(newTablePair(name, match && !targetNameUsed(match) ? match : ""));
+              }
+            } else {
+              state.tablePairs = state.tablePairs.filter((pair) => pair.source !== name);
+            }
+          } else if (checked) {
+            if (!targetNameUsed(name)) {
+              const waiting = state.tablePairs.find((pair) => pair.source === name && !pair.target);
+              if (waiting) {
+                waiting.target = name;
+                resetPairMapping(waiting);
+              } else {
+                const match = matchSourceFor(name);
+                state.tablePairs.push(newTablePair(match && !sourceNameUsed(match) ? match : "", name));
+              }
+            }
+          } else {
+            state.tablePairs = state.tablePairs.filter((pair) => pair.target !== name);
+          }
+          state.mappingError = "";
+          state.mappingErrorPair = -1;
+          state.error = "";
+          ensureCurrentPairIndex();
+          render();
+        }
+        function setPairTable(index, key, value) {
+          const pair = state.tablePairs[index];
+          if (!pair) return;
+          const field = key === "source" ? "source" : "target";
+          if (pair[field] === value) return;
+          dropDiffQuietly();
+          pair[field] = value || "";
+          resetPairMapping(pair);
+          state.mappingError = "";
+          state.mappingErrorPair = -1;
+          state.error = "";
+          render();
+        }
+        function addEmptyTablePair() {
+          if (!state.source.tables.length || !state.target.tables.length) return;
+          dropDiffQuietly();
+          state.tablePairs.push(newTablePair("", ""));
+          state.currentPairIndex = state.tablePairs.length - 1;
+          state.mappingError = "";
+          state.mappingErrorPair = -1;
+          render();
+        }
+        function removeTablePair(index) {
+          const pair = state.tablePairs[index];
+          if (!pair) return;
+          dropDiffQuietly();
+          state.tablePairs.splice(index, 1);
+          state.mappingError = "";
+          state.mappingErrorPair = -1;
+          ensureCurrentPairIndex();
+          render();
         }
 
         // ------------------------------------------------------------------
@@ -1904,8 +2528,8 @@
         function buildAutoPairs(sourceMeta, targetMeta) {
           const pairs = [];
           const used = new Set();
-          const srcCols = sourceMeta.columns || [];
-          const tgtCols = targetMeta.columns || [];
+          const srcCols = (sourceMeta && sourceMeta.columns) || [];
+          const tgtCols = (targetMeta && targetMeta.columns) || [];
           for (const sc of srcCols) {
             const match = tgtCols.find((tc) => tc.name === sc.name && !used.has(tc.name));
             if (match) {
@@ -1921,36 +2545,91 @@
               pairs.push({ source: sc.name, target: matches[0].name, key: false });
             }
           }
-          const pk = new Set(sourceMeta.primaryKey || []);
+          const pk = new Set((sourceMeta && sourceMeta.primaryKey) || []);
           for (const p of pairs) if (pk.has(p.source)) p.key = true;
           return pairs;
         }
-        function refreshPairsFromMeta() {
-          const sm = state.source.meta;
-          const tm = state.target.meta;
-          if (!sm || !tm) {
-            state.pairs = [];
+        function autoMapPair(pair) {
+          if (!pair || !pair.srcMeta || !pair.tgtMeta) return;
+          pair.columns = buildAutoPairs(pair.srcMeta, pair.tgtMeta);
+          pair.mappingError = "";
+        }
+        async function ensureMappingLoaded() {
+          ensureCurrentPairIndex();
+          const pending = state.tablePairs.filter(
+            (pair) => pair.source && pair.target && !pair.loading && (!pair.srcMeta || !pair.tgtMeta),
+          );
+          if (!pending.length) {
+            for (const pair of state.tablePairs) {
+              if (pair.srcMeta && pair.tgtMeta && !pair.columns) autoMapPair(pair);
+            }
             return;
           }
-          state.pairs = buildAutoPairs(sm, tm);
-          state.mappingError = "";
+          await Promise.all(
+            pending.map(async (pair) => {
+              pair.loading = true;
+              pair.metaError = "";
+              try {
+                const results = await Promise.all([
+                  rpc("sync/table_meta", {
+                    connectionId: state.source.connectionId,
+                    namespace: state.source.namespace,
+                    table: pair.source,
+                  }),
+                  rpc("sync/table_meta", {
+                    connectionId: state.target.connectionId,
+                    namespace: state.target.namespace,
+                    table: pair.target,
+                  }),
+                ]);
+                pair.srcMeta = results[0];
+                pair.tgtMeta = results[1];
+                pair.columns = buildAutoPairs(results[0], results[1]);
+                pair.mappingError = "";
+              } catch (err) {
+                pair.metaError = errorText(err);
+              } finally {
+                pair.loading = false;
+              }
+              if (state.step === 2) render();
+            }),
+          );
+          if (state.step === 2) render();
         }
-        function validateMapping() {
-          if (!state.pairs.length) return t("errNoPairs");
+        function validatePairColumns(pair) {
+          if (pair.metaError) return t("metaLoadFailed", { msg: pair.metaError });
+          if (pair.loading || !pair.srcMeta || !pair.tgtMeta) return t("loadingMeta");
+          if (!pair.columns || !pair.columns.length) return t("errNoPairs");
           const seenS = new Set();
           const seenT = new Set();
-          for (let i = 0; i < state.pairs.length; i++) {
-            const p = state.pairs[i];
+          for (let i = 0; i < pair.columns.length; i++) {
+            const p = pair.columns[i];
             if (!p.source || !p.target) return t("errIncompletePair", { row: i + 1 });
             if (seenS.has(p.source)) return t("errDupSource", { name: p.source });
             if (seenT.has(p.target)) return t("errDupTarget", { name: p.target });
             seenS.add(p.source);
             seenT.add(p.target);
           }
-          if (!state.pairs.some((p) => p.key)) return t("errNoKey");
-          const maxRows = Number(state.options.maxRows);
-          if (!isFinite(maxRows) || maxRows < 1 || maxRows > 1000000) return t("errBadMaxRows");
+          if (!pair.columns.some((p) => p.key)) return t("errNoKey");
           return "";
+        }
+        function validateAllMapping() {
+          if (!state.tablePairs.length) return { index: -1, error: t("errNoTablePairs") };
+          for (let i = 0; i < state.tablePairs.length; i++) {
+            const pair = state.tablePairs[i];
+            if (!pair.source || !pair.target) {
+              return { index: i, error: t("errIncompleteTablePair", { row: i + 1 }) };
+            }
+          }
+          const maxRows = Number(state.options.maxRows);
+          if (!isFinite(maxRows) || maxRows < 1 || maxRows > 1000000) {
+            return { index: -1, error: t("errBadMaxRows") };
+          }
+          for (let i = 0; i < state.tablePairs.length; i++) {
+            const error = validatePairColumns(state.tablePairs[i]);
+            if (error) return { index: i, error: error };
+          }
+          return { index: -1, error: "" };
         }
 
         // ------------------------------------------------------------------
@@ -1992,45 +2671,45 @@
             }
           }
           if (lost) {
-            state.pairs = [];
+            state.tablePairs = [];
+            state.currentPairIndex = 0;
             state.mappingError = "";
+            state.mappingErrorPair = -1;
           }
-          if (state.diff && state.diffScope) {
-            const alive =
-              ids.has(state.diffScope.target.connectionId) && ids.has(state.diffScope.source.connectionId);
+          if (state.batch) {
+            const alive = state.batch.results.every(
+              (entry) => ids.has(entry.sourceConnectionId) && ids.has(entry.targetConnectionId),
+            );
             if (!alive) {
-              const id = state.diff.diffId;
-              state.diff = null;
-              state.diffScope = null;
-              state.report = null;
-              state.executed = false;
-              state.page = defaultPage(state.page.limit);
-              state.step = 1;
-              rpc("sync/discard", { diffId: id }).catch(() => {});
+              discardBatchState(true);
+              if (state.step > 1) state.step = canProceed() ? 2 : 1;
               toast(t("toastConnLost"), "warn");
             }
+          } else if (state.diff) {
+            state.diff = null;
+            state.diffScope = null;
+            state.page = defaultPage(state.page ? state.page.limit : 100);
           }
         }
 
         async function onConnectionChange(side, connectionId, skipInvalidate) {
           const s = state[side];
           const token = ++s.token;
-          if (!skipInvalidate) invalidateDiff();
+          dropDiffQuietly();
+          state.tablePairs = [];
+          state.currentPairIndex = 0;
+          state.mappingError = "";
+          state.mappingErrorPair = -1;
           s.connectionId = connectionId || "";
           s.namespace = "";
           s.namespaces = [];
           s.tables = [];
-          s.table = "";
-          s.meta = null;
           s.filter = "";
           s.nsKind = "database";
           s.loading = !!connectionId;
-          if (!skipInvalidate) render();
+          render();
           try {
-            if (!connectionId) {
-              refreshPairsFromMeta();
-              return;
-            }
+            if (!connectionId) return;
             const nsRes = await rpc("sync/namespaces", { connectionId: connectionId });
             if (token !== s.token) return;
             s.namespaces = Array.isArray(nsRes.items) ? nsRes.items : [];
@@ -2040,23 +2719,14 @@
               const tablesRes = await rpc("sync/tables", { connectionId: connectionId, namespace: s.namespace });
               if (token !== s.token) return;
               s.tables = Array.isArray(tablesRes.tables) ? tablesRes.tables : [];
-              if (s.tables.length) {
-                s.table = s.tables[0].name;
-                const meta = await rpc("sync/table_meta", {
-                  connectionId: connectionId,
-                  namespace: s.namespace,
-                  table: s.table,
-                });
-                if (token !== s.token) return;
-                s.meta = meta;
-              }
+              ensureDefaultPairs();
             }
-            if (token === s.token) refreshPairsFromMeta();
           } catch (err) {
             if (token === s.token) toast(errorText(err), "error");
           } finally {
             if (token === s.token) {
               s.loading = false;
+              ensureDefaultPairs();
               render();
             }
           }
@@ -2065,66 +2735,27 @@
         async function onNamespaceChange(side, namespace) {
           const s = state[side];
           const token = ++s.token;
-          invalidateDiff();
+          dropDiffQuietly();
+          state.tablePairs = [];
+          state.currentPairIndex = 0;
+          state.mappingError = "";
+          state.mappingErrorPair = -1;
           s.namespace = namespace || "";
           s.tables = [];
-          s.table = "";
-          s.meta = null;
           s.loading = !!namespace;
           render();
           try {
-            if (!namespace) {
-              refreshPairsFromMeta();
-              return;
-            }
+            if (!namespace) return;
             const tablesRes = await rpc("sync/tables", { connectionId: s.connectionId, namespace: s.namespace });
             if (token !== s.token) return;
             s.tables = Array.isArray(tablesRes.tables) ? tablesRes.tables : [];
-            if (s.tables.length) {
-              s.table = s.tables[0].name;
-              const meta = await rpc("sync/table_meta", {
-                connectionId: s.connectionId,
-                namespace: s.namespace,
-                table: s.table,
-              });
-              if (token !== s.token) return;
-              s.meta = meta;
-            }
-            if (token === s.token) refreshPairsFromMeta();
+            ensureDefaultPairs();
           } catch (err) {
             if (token === s.token) toast(errorText(err), "error");
           } finally {
             if (token === s.token) {
               s.loading = false;
-              render();
-            }
-          }
-        }
-
-        async function onTableChange(side, table) {
-          const s = state[side];
-          const token = ++s.token;
-          invalidateDiff();
-          s.table = table || "";
-          s.meta = null;
-          s.loading = !!table;
-          render();
-          try {
-            if (table) {
-              const meta = await rpc("sync/table_meta", {
-                connectionId: s.connectionId,
-                namespace: s.namespace,
-                table: table,
-              });
-              if (token !== s.token) return;
-              s.meta = meta;
-            }
-            if (token === s.token) refreshPairsFromMeta();
-          } catch (err) {
-            if (token === s.token) toast(errorText(err), "error");
-          } finally {
-            if (token === s.token) {
-              s.loading = false;
+              ensureDefaultPairs();
               render();
             }
           }
@@ -2132,88 +2763,125 @@
 
         function swapSides() {
           if (state.busy) return;
-          // The diff and mapping stay coherent only if the selection is not edited mid-compare.
           dropDiffQuietly();
           const temp = state.source;
           state.source = state.target;
           state.target = temp;
-          if (state.source.meta && state.target.meta) {
-            refreshPairsFromMeta();
-          } else {
-            state.pairs = [];
-          }
+          state.tablePairs = state.tablePairs.map((pair) => {
+            const swapped = newTablePair(pair.target, pair.source);
+            return swapped;
+          });
           state.mappingError = "";
+          state.mappingErrorPair = -1;
           state.error = "";
+          ensureDefaultPairs();
           render();
         }
 
         // ------------------------------------------------------------------
-        // compare / page / select
+        // compare / batch selection
         // ------------------------------------------------------------------
-        function sidePayload(side) {
-          const s = state[side];
-          const payload = { connectionId: s.connectionId, namespace: s.namespace, table: s.table };
-          const filter = String(s.filter || "").trim();
-          if (filter) payload.filter = filter;
-          return payload;
+        function pairPayload(pair) {
+          const source = {
+            connectionId: state.source.connectionId,
+            namespace: state.source.namespace,
+            table: pair.source,
+          };
+          const sourceFilter = sideFilter("source");
+          if (sourceFilter) source.filter = sourceFilter;
+          const target = {
+            connectionId: state.target.connectionId,
+            namespace: state.target.namespace,
+            table: pair.target,
+          };
+          const targetFilter = sideFilter("target");
+          if (targetFilter) target.filter = targetFilter;
+          const columns = pair.columns || [];
+          return {
+            source: source,
+            target: target,
+            pairs: columns.map((p) => ({ source: p.source, target: p.target })),
+            keyPairs: columns.filter((p) => p.key).map((p) => ({ source: p.source, target: p.target })),
+          };
         }
-
-        // wait: swapSides uses invalidateDiff which clears pairs but not metas.
-        // (metas live on the side objects, so they survive the swap.)
 
         async function runCompare() {
           if (state.busy) return;
-          const invalid = validateMapping();
-          if (invalid) {
-            state.mappingError = invalid;
-            state.step = 2;
+          if (!canProceed()) {
+            state.step = 1;
+            state.error = t("nextDisabled");
             render();
             scrollMainTop();
             return;
           }
-          state.mappingError = "";
           state.error = "";
           state.busy = "compare";
           state.step = 2;
+          state.mappingError = "";
+          state.mappingErrorPair = -1;
           render();
           scrollMainTop();
           try {
-            const params = {
-              source: sidePayload("source"),
-              target: sidePayload("target"),
-              pairs: state.pairs.map((p) => ({ source: p.source, target: p.target })),
-              keyPairs: state.pairs.filter((p) => p.key).map((p) => ({ source: p.source, target: p.target })),
+            await ensureMappingLoaded();
+            const invalid = validateAllMapping();
+            if (invalid.error) {
+              state.mappingError = invalid.error;
+              state.mappingErrorPair = invalid.index;
+              if (invalid.index >= 0) state.currentPairIndex = invalid.index;
+              state.step = 2;
+              render();
+              scrollMainTop();
+              return;
+            }
+            if (state.batch) discardBatchState(true);
+            render();
+            const res = await rpc("sync/compare_tables", {
+              tables: state.tablePairs.map(pairPayload),
               options: {
                 trimSpaces: !!state.options.trimSpaces,
                 ignoreCase: !!state.options.ignoreCase,
                 nullEqualsEmpty: !!state.options.nullEqualsEmpty,
                 maxRows: Number(state.options.maxRows) || 100000,
               },
+            });
+            const raw = Array.isArray(res.results) ? res.results : [];
+            const entries = raw.map((item) => {
+              const entry = Object.assign({}, item);
+              if (entry.status === "ok") {
+                const page = defaultPage(100);
+                page.counts = entry.counts;
+                page.selectedCount = entry.selectedCount || 0;
+                page.selectedByAction = entry.selectedByAction || {
+                  insert: 0,
+                  update: 0,
+                  delete: 0,
+                  total: entry.selectedCount || 0,
+                };
+                entry.page = page;
+              } else {
+                entry.page = null;
+              }
+              return entry;
+            });
+            state.batch = {
+              batchId: res.batchId,
+              summary: res.summary || {},
+              results: entries,
             };
-            const summary = await rpc("sync/compare", params);
-            state.diff = summary;
-            state.diffScope = {
-              diffId: summary.diffId,
-              source: {
-                connectionId: state.source.connectionId,
-                namespace: (summary.sourceTable && summary.sourceTable.namespace) || state.source.namespace,
-                table: (summary.sourceTable && summary.sourceTable.table) || state.source.table,
-              },
-              target: {
-                connectionId: state.target.connectionId,
-                namespace: (summary.targetTable && summary.targetTable.namespace) || state.target.namespace,
-                table: (summary.targetTable && summary.targetTable.table) || state.target.table,
-              },
-            };
-            state.page = defaultPage(state.page.limit);
-            state.page.counts = summary.counts;
-            state.page.selectedCount = summary.selectedCount || 0;
             state.report = null;
             state.executed = false;
             state.reportCollapsed = false;
-            await loadPage(0);
+            state.preview = null;
+            state.confirmOpen = false;
+            state.copiedAt = 0;
+            const firstOk = entries.findIndex((entry) => entry.status === "ok");
             state.step = 3;
-            scrollMainTop();
+            applyCurrentResult(firstOk >= 0 ? firstOk : 0);
+            render();
+            if (state.diff) {
+              await loadPage(0);
+              render();
+            }
           } catch (err) {
             state.error = errorText(err);
           } finally {
@@ -2222,35 +2890,95 @@
           }
         }
 
+        function applyCurrentResult(index) {
+          const entries = state.batch ? state.batch.results : [];
+          if (!entries.length) {
+            state.currentResult = 0;
+            state.diff = null;
+            state.diffScope = null;
+            state.page = defaultPage(100);
+            return;
+          }
+          if (index < 0) index = 0;
+          if (index >= entries.length) index = entries.length - 1;
+          state.currentResult = index;
+          const entry = entries[index];
+          if (entry && entry.status === "ok") {
+            state.diff = entry;
+            state.diffScope = {
+              source: {
+                connectionId: entry.sourceConnectionId,
+                namespace: (entry.sourceTable && entry.sourceTable.namespace) || "",
+                table: (entry.sourceTable && entry.sourceTable.table) || "",
+              },
+              target: {
+                connectionId: entry.targetConnectionId,
+                namespace: (entry.targetTable && entry.targetTable.namespace) || "",
+                table: (entry.targetTable && entry.targetTable.table) || "",
+              },
+            };
+            state.page = entry.page;
+          } else {
+            state.diff = null;
+            state.diffScope = null;
+            state.page = defaultPage(100);
+          }
+        }
+
+        async function activateResult(index) {
+          if (!state.batch) return;
+          applyCurrentResult(index);
+          render();
+          if (state.diff) {
+            await loadPage(state.page.offset || 0);
+            render();
+          }
+        }
+
         function applySelectionResult(res) {
           if (!res) return;
-          if (typeof res.selectedCount === "number") state.page.selectedCount = res.selectedCount;
-          if (res.selectedByAction) state.page.selectedByAction = res.selectedByAction;
-          if (res.counts) state.page.counts = res.counts;
+          const entry = state.diff;
+          const page = state.page;
+          if (!entry || !page) return;
+          if (typeof res.selectedCount === "number") {
+            page.selectedCount = res.selectedCount;
+            entry.selectedCount = res.selectedCount;
+          }
+          if (res.selectedByAction) page.selectedByAction = res.selectedByAction;
+          if (res.counts) {
+            page.counts = res.counts;
+            entry.counts = res.counts;
+          }
         }
 
         async function loadPage(offset) {
-          if (!state.diff) return;
-          const p = state.page;
-          p.offset = Math.max(0, offset || 0);
+          const entry = state.diff;
+          if (!entry || !entry.page) return;
+          const page = entry.page;
+          page.offset = Math.max(0, offset || 0);
           try {
             const res = await rpc("sync/page", {
-              diffId: state.diff.diffId,
-              filter: p.filter,
-              offset: p.offset,
-              limit: p.limit,
+              diffId: entry.diffId,
+              filter: page.filter,
+              offset: page.offset,
+              limit: page.limit,
             });
-            p.total = res.total || 0;
-            p.rows = Array.isArray(res.rows) ? res.rows : [];
-            p.selectedCount = res.selectedCount || 0;
-            if (res.selectedByAction) p.selectedByAction = res.selectedByAction;
-            if (res.counts) p.counts = res.counts;
+            page.total = res.total || 0;
+            page.rows = Array.isArray(res.rows) ? res.rows : [];
+            page.selectedCount = res.selectedCount || 0;
+            if (res.selectedByAction) page.selectedByAction = res.selectedByAction;
+            if (res.counts) {
+              page.counts = res.counts;
+              entry.counts = res.counts;
+            }
+            entry.selectedCount = page.selectedCount;
           } catch (err) {
-            toast(errorText(err), "error");
-            if (/expired/i.test(errorText(err))) {
-              state.diff = null;
-              state.diffScope = null;
-              state.step = 2;
+            const msg = errorText(err);
+            toast(msg, "error");
+            if (/expired/i.test(msg)) {
+              discardBatchState(false);
+              state.error = msg;
+              state.step = canProceed() ? 2 : 1;
             }
           }
         }
@@ -2275,7 +3003,7 @@
         async function onToggleRow(id, value) {
           if (!state.diff) return;
           const res = await rpc("sync/select", { diffId: state.diff.diffId, ids: [id], value: !!value });
-          const row = state.page.rows.find((r) => r.id === id);
+          const row = state.page.rows.find((item) => item.id === id);
           if (row) row.selected = !!value && row.action !== "same";
           applySelectionResult(res);
           render();
@@ -2283,7 +3011,7 @@
 
         async function onPageSelectAll(value) {
           if (!state.diff) return;
-          const ids = state.page.rows.filter((r) => r.action !== "same").map((r) => r.id);
+          const ids = state.page.rows.filter((row) => row.action !== "same").map((row) => row.id);
           if (!ids.length) {
             render();
             return;
@@ -2294,18 +3022,55 @@
           render();
         }
 
+        function batchCounts() {
+          const total = { insert: 0, update: 0, delete: 0, same: 0, total: 0, changed: 0 };
+          if (!state.batch) return total;
+          for (const entry of state.batch.results) {
+            if (entry.status !== "ok") continue;
+            const c = entry.counts || {};
+            total.insert += c.insert || 0;
+            total.update += c.update || 0;
+            total.delete += c.delete || 0;
+            total.same += c.same || 0;
+          }
+          total.total = total.insert + total.update + total.delete + total.same;
+          total.changed = total.insert + total.update + total.delete;
+          return total;
+        }
+        function batchSelectedByAction() {
+          const total = { insert: 0, update: 0, delete: 0, total: 0 };
+          if (!state.batch) return total;
+          for (const entry of state.batch.results) {
+            if (entry.status !== "ok" || !entry.page) continue;
+            const a = entry.page.selectedByAction || {};
+            total.insert += a.insert || 0;
+            total.update += a.update || 0;
+            total.delete += a.delete || 0;
+          }
+          total.total = total.insert + total.update + total.delete;
+          return total;
+        }
+        function batchSelectedTotal() {
+          return batchSelectedByAction().total;
+        }
+        function currentSelectedTotal() {
+          const a = state.page && state.page.selectedByAction;
+          if (a && typeof a.total === "number") return a.total;
+          return (state.page && state.page.selectedCount) || 0;
+        }
+
         // ------------------------------------------------------------------
         // preview / execute / discard
         // ------------------------------------------------------------------
         async function openPreview() {
-          if (!state.diff || state.busy) return;
+          if (!state.batch || state.busy) return;
           state.copiedAt = 0;
           state.preview = null;
           state.previewLoading = true;
           state.confirmOpen = false;
           renderModalOnly();
           try {
-            const res = await rpc("sync/preview_sql", { diffId: state.diff.diffId, maxStatements: 2000 });
+            const res = await rpc("sync/preview_batch", { batchId: state.batch.batchId, maxStatements: 2000 });
             state.preview = res;
             state.previewLoading = false;
             renderModalOnly();
@@ -2319,7 +3084,8 @@
         }
 
         function openConfirm() {
-          if (!state.diff || state.busy || state.executed) return;
+          if (!state.batch || state.busy || state.executed) return;
+          if (!batchSelectedTotal()) return;
           state.preview = null;
           state.previewLoading = false;
           state.confirmOpen = true;
@@ -2385,15 +3151,9 @@
           }
         }
 
-        function selectedTotal() {
-          const byAction = state.page.selectedByAction || {};
-          if (typeof byAction.total === "number") return byAction.total;
-          return state.page.selectedCount || 0;
-        }
-
         async function runExecute() {
-          if (!state.diff || state.executing) return;
-          const total = selectedTotal();
+          if (!state.batch || state.executing) return;
+          const total = batchSelectedTotal();
           if (!total) {
             state.confirmOpen = false;
             renderModalOnly();
@@ -2401,11 +3161,11 @@
           }
           state.busy = "execute";
           state.confirmOpen = true;
-          state.executing = { done: 0, total: total };
+          state.executing = { done: 0, total: total, table: "" };
           renderModalOnly();
           try {
-            const res = await rpc("sync/execute", {
-              diffId: state.diff.diffId,
+            const res = await rpc("sync/execute_batch", {
+              batchId: state.batch.batchId,
               continueOnError: !!state.continueOnError,
             });
             state.report = res;
@@ -2421,44 +3181,55 @@
             state.confirmOpen = false;
             state.busy = "";
             state.executed = true;
-            state.report = { rpcError: errorText(err), success: false, errors: [], total: 0, executed: 0, failed: 0, elapsedMs: 0 };
             state.reportCollapsed = false;
+            state.report = {
+              rpcError: errorText(err),
+              success: false,
+              tables: [],
+              total: 0,
+              executed: 0,
+              failed: 0,
+              elapsedMs: 0,
+            };
             render();
             toast(errorText(err), "error");
           }
         }
 
         function onProgress(params) {
-          if (!state.executing || !state.diff) return;
+          if (!state.executing || !state.batch) return;
           if (!params) return;
-          if (params.diffId && params.diffId !== state.diff.diffId) return;
           if (params.kind && params.kind !== "execute") return;
-          if (typeof params.done === "number") state.executing.done = params.done;
-          if (typeof params.total === "number") state.executing.total = params.total;
+          if (params.batchId && params.batchId !== state.batch.batchId) return;
+          if (typeof params.overallDone === "number") {
+            state.executing.done = params.overallDone;
+          } else if (typeof params.done === "number") {
+            if (!params.diffId || (state.diff && params.diffId === state.diff.diffId)) {
+              state.executing.done = params.done;
+            }
+          }
+          if (typeof params.overallTotal === "number") {
+            state.executing.total = params.overallTotal;
+          } else if (typeof params.total === "number" && params.overallTotal === undefined) {
+            state.executing.total = params.total;
+          }
+          if (params.table) state.executing.table = String(params.table);
           renderModalOnly();
         }
 
         async function discardDiff() {
           if (state.busy) return;
-          const id = state.diff && state.diff.diffId;
-          if (id) {
+          if (state.batch) {
+            const batchId = state.batch.batchId;
+            discardBatchState(false);
             try {
-              await rpc("sync/discard", { diffId: id });
+              await rpc("sync/discard_batch", { batchId: batchId });
             } catch (err) {
               /* ignore */
             }
           }
-          state.diff = null;
-          state.diffScope = null;
-          state.report = null;
-          state.executed = false;
-          state.reportCollapsed = false;
-          state.page = defaultPage(state.page.limit);
-          state.confirmOpen = false;
-          state.preview = null;
-          state.previewLoading = false;
           state.error = "";
-          state.step = state.source.meta && state.target.meta ? 2 : 1;
+          state.step = canProceed() ? 2 : 1;
           render();
           scrollMainTop();
         }
@@ -2563,11 +3334,11 @@
         }
 
         function renderSteps() {
-          const step2Enabled = !!(state.source.meta && state.target.meta) || state.pairs.length > 0;
-          const step3Enabled = !!state.diff;
+          const step2Enabled = canProceed();
+          const step3Enabled = !!state.batch;
           const steps = [
             { n: 1, label: t("step1"), enabled: true, done: canProceed() },
-            { n: 2, label: t("step2"), enabled: step2Enabled, done: !!state.diff },
+            { n: 2, label: t("step2"), enabled: step2Enabled, done: !!state.batch },
             { n: 3, label: t("step3"), enabled: step3Enabled, done: false },
           ];
           let html = '<nav class="steps" aria-label="steps">';
@@ -2630,8 +3401,8 @@
         }
 
         function renderStepBody() {
-          if (state.step === 2 && state.source.meta && state.target.meta) return renderStep2();
-          if (state.step === 3 && state.diff) return renderStep3();
+          if (state.step === 2 && canProceed()) return renderStep2();
+          if (state.step === 3 && state.batch) return renderStep3();
           return renderStep1();
         }
 
@@ -2654,30 +3425,43 @@
           for (const ns of s.namespaces) {
             nsOptions += '<option value="' + esc(ns) + '"' + (ns === s.namespace ? " selected" : "") + ">" + esc(ns) + "</option>";
           }
-          let tableOptions = '<option value="">' + esc(t("pickTable")) + "</option>";
-          if (s.connectionId && !s.tables.length) {
-            tableOptions = '<option value="">' + esc(t("noTables")) + "</option>";
+          let listHtml = "";
+          if (s.loading && !s.tables.length) {
+            listHtml =
+              '<div class="table-list-empty hint"><span class="spinner spinner--xs"></span>' + esc(t("connecting")) + "</div>";
+          } else if (!s.tables.length) {
+            listHtml = '<div class="table-list-empty hint">' + esc(t("tableListEmpty")) + "</div>";
           } else {
             for (const item of s.tables) {
-              const label = item.kind && item.kind !== "table" ? item.name + " (" + item.kind + ")" : item.name;
-              tableOptions +=
-                '<option value="' +
+              const checked = state.tablePairs.some((pair) =>
+                (isSource ? pair.source : pair.target) === item.name,
+              );
+              const kind =
+                item.kind && item.kind !== "table"
+                  ? '<span class="table-kind">' + esc(item.kind) + "</span>"
+                  : "";
+              listHtml +=
+                '<label class="table-item' +
+                (checked ? " is-checked" : "") +
+                '"><input type="checkbox" class="checkbox" data-change="table-toggle" data-side="' +
+                side +
+                '" data-table="' +
                 esc(item.name) +
                 '"' +
-                (item.name === s.table ? " selected" : "") +
-                ">" +
-                esc(label) +
-                "</option>";
+                (checked ? " checked" : "") +
+                (s.loading ? " disabled" : "") +
+                '><span class="table-name">' +
+                esc(item.name) +
+                "</span>" +
+                kind +
+                "</label>";
             }
           }
-          let metaText = t("metaNone");
-          if (s.meta) {
-            metaText = t("metaInfo", {
-              cols: s.meta.columns ? s.meta.columns.length : 0,
-              pk: s.meta.primaryKey && s.meta.primaryKey.length ? s.meta.primaryKey.join(", ") : t("metaNoPk"),
-            });
-          }
           const conn = selectedConn(s.connectionId);
+          const selectedCount = state.tablePairs.filter((pair) => {
+            const name = isSource ? pair.source : pair.target;
+            return name && s.tables.some((item) => item.name === name);
+          }).length;
           return (
             '<section class="card side-card ' +
             (isSource ? "side-card--source" : "side-card--target") +
@@ -2695,6 +3479,7 @@
             "</div></div>" +
             (conn ? '<span class="side-dialect">' + esc(conn.dialect) + "</span>" : "") +
             "</div>" +
+            '<div class="field-row">' +
             '<label class="field"><span class="field-label">' +
             esc(t("connection")) +
             '</span><select class="input" data-change="connection" data-side="' +
@@ -2704,7 +3489,6 @@
             ">" +
             connOptions +
             "</select></label>" +
-            '<div class="field-row">' +
             '<label class="field"><span class="field-label">' +
             esc(t("namespace")) +
             '</span><select class="input" data-change="namespace" data-side="' +
@@ -2713,17 +3497,14 @@
             (s.namespaces.length ? "" : " disabled") +
             ">" +
             nsOptions +
-            "</select></label>" +
+            "</select></label></div>" +
             '<label class="field"><span class="field-label">' +
             esc(t("table")) +
-            '</span><select class="input" data-change="table" data-side="' +
-            side +
-            '"' +
-            (s.tables.length ? "" : " disabled") +
-            ">" +
-            tableOptions +
-            "</select></label>" +
-            "</div>" +
+            '</span><div class="table-picker"><div class="table-list" role="group" aria-label="' +
+            esc(t("tableListLabel")) +
+            '">' +
+            listHtml +
+            "</div></div></label>" +
             '<label class="field"><span class="field-label">' +
             esc(t("filter")) +
             '</span><input class="input mono" type="text" spellcheck="false" autocomplete="off" data-input="filter" data-side="' +
@@ -2736,16 +3517,97 @@
             (s.connectionId ? "" : " disabled") +
             "></label>" +
             '<div class="side-foot"><span class="hint">' +
-            esc(metaText) +
+            esc(t("tableCountHint", { total: s.tables.length, n: selectedCount })) +
             "</span>" +
             (s.loading ? '<span class="spinner spinner--xs muted"></span>' : "") +
-            "</div>" +
-            "</section>"
+            "</div></section>"
+          );
+        }
+
+        function tableSelectOptions(tables, selected, sideKey, pairIndex) {
+          let html =
+            '<option value="">' +
+            esc(t(sideKey === "source" ? "pickSourceTable" : "pickTargetTable")) +
+            "</option>";
+          for (const item of tables) {
+            const usedByOther = state.tablePairs.some((pair, index) => {
+              if (index === pairIndex) return false;
+              return (sideKey === "source" ? pair.source : pair.target) === item.name;
+            });
+            const disabled = item.name !== selected && usedByOther;
+            const label = item.kind && item.kind !== "table" ? item.name + " (" + item.kind + ")" : item.name;
+            html +=
+              '<option value="' +
+              esc(item.name) +
+              '"' +
+              (item.name === selected ? " selected" : "") +
+              (disabled ? " disabled" : "") +
+              ">" +
+              esc(label) +
+              "</option>";
+          }
+          return html;
+        }
+
+        function renderTablePairRows() {
+          if (!state.tablePairs.length) {
+            return '<div class="hint table-pairs-empty">' + esc(t("emptyTablePairs")) + "</div>";
+          }
+          let rows = "";
+          state.tablePairs.forEach((pair, index) => {
+            const rowComplete = pair.source && pair.target;
+            rows +=
+              '<tr class="' +
+              (rowComplete ? "" : "table-pair-row--incomplete") +
+              '"><td class="c-idx">' +
+              (index + 1) +
+              '</td><td><select class="input input--sm" data-change="table-pair-source" data-index="' +
+              index +
+              '" aria-label="' +
+              esc(t("tablePairSource")) +
+              '">' +
+              tableSelectOptions(state.source.tables, pair.source, "source", index) +
+              "</select></td>" +
+              '<td class="c-arrow">' +
+              ICON.arrow +
+              '</td><td><select class="input input--sm" data-change="table-pair-target" data-index="' +
+              index +
+              '" aria-label="' +
+              esc(t("tablePairTarget")) +
+              '">' +
+              tableSelectOptions(state.target.tables, pair.target, "target", index) +
+              "</select></td>" +
+              '<td class="c-ops"><button type="button" class="icon-btn icon-btn--danger icon-btn--plain" data-act="remove-table-pair" data-index="' +
+              index +
+              '" title="' +
+              esc(t("removeTablePair")) +
+              '" aria-label="' +
+              esc(t("removeTablePair")) +
+              '">' +
+              ICON.trash +
+              "</button></td></tr>";
+          });
+          return (
+            '<div class="map-table-wrap"><table class="map-table table-pair-table"><thead><tr>' +
+            '<th class="c-idx">#</th><th>' +
+            esc(t("tablePairSource")) +
+            '</th><th class="c-arrow"></th><th>' +
+            esc(t("tablePairTarget")) +
+            '</th><th class="c-ops"></th></tr></thead><tbody>' +
+            rows +
+            "</tbody></table></div>"
           );
         }
 
         function renderStep1() {
           const ready = canProceed();
+          const hasTables = state.source.tables.length > 0 && state.target.tables.length > 0;
+          const incomplete = state.tablePairs.filter((pair) => !pair.source || !pair.target).length;
+          const hint = ready
+            ? t("optFilterHint")
+            : incomplete
+              ? t("errIncompleteTablePair", { row: state.tablePairs.findIndex((pair) => !pair.source || !pair.target) + 1 })
+              : t("nextDisabled");
           return (
             '<div class="pickers">' +
             renderSideCard("source") +
@@ -2758,9 +3620,31 @@
             "</button></div>" +
             renderSideCard("target") +
             "</div>" +
+            '<section class="card table-pairs-card">' +
+            '<div class="card-head"><div><h2 class="card-title">' +
+            esc(t("tablesTitle")) +
+            '</h2><p class="hint">' +
+            esc(t("tablesHint")) +
+            "</p></div>" +
+            '<div class="card-actions">' +
+            '<button type="button" class="btn btn--ghost btn--sm" data-act="auto-pair"' +
+            (hasTables ? "" : " disabled") +
+            ">" +
+            ICON.wand +
+            esc(t("autoPair")) +
+            '</button><button type="button" class="btn btn--ghost btn--sm" data-act="add-table-pair"' +
+            (hasTables ? "" : " disabled") +
+            ">" +
+            ICON.plus +
+            esc(t("addTablePair")) +
+            "</button></div></div>" +
+            renderTablePairRows() +
+            '<div class="side-foot" style="margin-top:10px"><span class="hint">' +
+            esc(t("pairCount", { n: state.tablePairs.length })) +
+            "</span></div></section>" +
             '<div class="step-footer">' +
             '<span class="hint">' +
-            (ready ? esc(t("optFilterHint")) : esc(t("nextDisabled"))) +
+            esc(hint) +
             "</span>" +
             '<button type="button" class="btn btn--primary" data-act="goto" data-step="2"' +
             (ready ? "" : " disabled") +
@@ -2768,8 +3652,7 @@
             esc(t("next")) +
             " " +
             ICON.arrow +
-            "</button>" +
-            "</div>"
+            "</button></div>"
           );
         }
 
@@ -2792,33 +3675,34 @@
           return html;
         }
 
-        function renderMappingRows() {
-          const srcCols = (state.source.meta && state.source.meta.columns) || [];
-          const tgtCols = (state.target.meta && state.target.meta.columns) || [];
-          if (!state.pairs.length) {
+        function renderMappingRows(pair) {
+          const srcCols = (pair.srcMeta && pair.srcMeta.columns) || [];
+          const tgtCols = (pair.tgtMeta && pair.tgtMeta.columns) || [];
+          const pairs = pair.columns || [];
+          if (!pairs.length) {
             return '<div class="notice">' + ICON.alert + "<div>" + esc(t("mapEmpty")) + "</div></div>";
           }
           const srcCounts = new Map();
           const tgtCounts = new Map();
-          for (const p of state.pairs) {
+          for (const p of pairs) {
             if (p.source) srcCounts.set(p.source, (srcCounts.get(p.source) || 0) + 1);
             if (p.target) tgtCounts.set(p.target, (tgtCounts.get(p.target) || 0) + 1);
           }
           let rows = "";
-          state.pairs.forEach((pair, index) => {
-            const sc = findColumn(state.source.meta, pair.source);
-            const tc = findColumn(state.target.meta, pair.target);
-            const complete = !!(pair.source && pair.target);
+          pairs.forEach((p, index) => {
+            const sc = findColumn(pair.srcMeta, p.source);
+            const tc = findColumn(pair.tgtMeta, p.target);
+            const complete = !!(p.source && p.target);
             rows +=
               "<tr>" +
               '<td class="c-key"><label class="key-toggle ' +
-              (pair.key ? "is-key" : "") +
+              (p.key ? "is-key" : "") +
               '" title="' +
               esc(t("colKey")) +
               '"><input type="checkbox" class="checkbox" data-change="key" data-index="' +
               index +
               '"' +
-              (pair.key ? " checked" : "") +
+              (p.key ? " checked" : "") +
               (complete ? "" : " disabled") +
               ">" +
               ICON.key +
@@ -2828,7 +3712,7 @@
               '" aria-label="' +
               esc(t("colSource")) +
               '">' +
-              columnSelectOptions(srcCols, pair.source, srcCounts) +
+              columnSelectOptions(srcCols, p.source, srcCounts) +
               "</select></td>" +
               '<td class="c-type mono">' +
               esc(sc ? sc.dataType : "—") +
@@ -2841,7 +3725,7 @@
               '" aria-label="' +
               esc(t("colTarget")) +
               '">' +
-              columnSelectOptions(tgtCols, pair.target, tgtCounts) +
+              columnSelectOptions(tgtCols, p.target, tgtCounts) +
               "</select></td>" +
               '<td class="c-type mono">' +
               esc(tc ? tc.dataType : "—") +
@@ -2875,12 +3759,119 @@
           );
         }
 
+        function renderPairTabs() {
+          let html = '<div class="pair-tabs" role="tablist" aria-label="' + esc(t("step2")) + '">';
+          state.tablePairs.forEach((pair, index) => {
+            const active = index === state.currentPairIndex;
+            let err = !!pair.metaError;
+            if (!err && pair.srcMeta && pair.tgtMeta && pair.columns) {
+              err = !!validatePairColumns(pair);
+            }
+            const src = pair.source || "—";
+            const tgt = pair.target || "—";
+            html +=
+              '<button type="button" class="pair-tab' +
+              (active ? " is-active" : "") +
+              (err ? " is-error" : "") +
+              '" role="tab" aria-selected="' +
+              (active ? "true" : "false") +
+              '" data-act="select-pair" data-index="' +
+              index +
+              '"><span class="pair-tab-name">' +
+              esc(src) +
+              " → " +
+              esc(tgt) +
+              "</span>" +
+              (err ? '<span class="pair-tab-err" title="' +
+                esc(t("resultTableError")) +
+                '">!</span>' : "") +
+              "</button>";
+          });
+          return html + "</div>";
+        }
+
         function renderStep2() {
-          const srcCols = (state.source.meta && state.source.meta.columns) || [];
-          const mapped = new Set(state.pairs.map((p) => p.source).filter(Boolean));
-          const unmapped = srcCols.map((c) => c.name).filter((name) => !mapped.has(name));
+          ensureCurrentPairIndex();
+          const pair = currentPair();
+          const totalPairs = state.tablePairs.length;
           const comparing = state.busy === "compare";
-          const keyCount = state.pairs.filter((p) => p.key).length;
+          const validPairCount = state.tablePairs.filter((item) => item.source && item.target).length;
+          let body = "";
+          let keyCount = 0;
+          if (!pair) {
+            body = '<div class="notice">' + ICON.alert + "<div>" + esc(t("errNoTablePairs")) + "</div></div>";
+          } else if (pair.loading || (!pair.srcMeta || !pair.tgtMeta) && !pair.metaError) {
+            body =
+              '<div class="map-source-line" style="margin-bottom:10px"><span class="chain-chip is-source"><span class="tag">' +
+              esc(t("srcTag")) +
+              "</span>" +
+              esc(scopeTableLabel("source")) +
+              '</span><span class="arrow">' +
+              ICON.arrow +
+              '</span><span class="chain-chip is-target"><span class="tag">' +
+              esc(t("dstTag")) +
+              "</span>" +
+              esc(scopeTableLabel("target")) +
+              '</span></div><div class="modal-loading"><span class="spinner"></span>' +
+              esc(t("loadingMeta")) +
+              "</div>";
+          } else if (pair.metaError) {
+            body =
+              '<div class="notice notice--error">' +
+              ICON.alert +
+              "<div>" +
+              esc(t("metaLoadFailed", { msg: pair.metaError })) +
+              "</div></div>";
+          } else {
+            const srcCols = (pair.srcMeta && pair.srcMeta.columns) || [];
+            const columns = pair.columns || [];
+            const mapped = new Set(columns.map((p) => p.source).filter(Boolean));
+            const unmapped = srcCols.map((c) => c.name).filter((name) => !mapped.has(name));
+            keyCount = columns.filter((p) => p.key).length;
+            const pairError =
+              state.mappingError && (state.mappingErrorPair === state.currentPairIndex || state.mappingErrorPair < 0)
+                ? state.mappingError
+                : "";
+            body =
+              '<div class="map-source-line" style="margin-bottom:10px"><span class="chain-chip is-source"><span class="tag">' +
+              esc(t("srcTag")) +
+              "</span>" +
+              esc(scopeTableLabel("source")) +
+              '</span><span class="arrow">' +
+              ICON.arrow +
+              '</span><span class="chain-chip is-target"><span class="tag">' +
+              esc(t("dstTag")) +
+              "</span>" +
+              esc(scopeTableLabel("target")) +
+              "</span></div>" +
+              renderMappingRows(pair) +
+              (unmapped.length
+                ? '<div class="notice" style="margin-top:10px">' +
+                  ICON.alert +
+                  "<div>" +
+                  esc(
+                    t("unmappedSource", {
+                      list: unmapped.slice(0, 12).join(", ") + (unmapped.length > 12 ? ", …" : ""),
+                    }),
+                  ) +
+                  "</div></div>"
+                : "") +
+              (pairError
+                ? '<div class="notice notice--error" style="margin-top:10px">' +
+                  ICON.alert +
+                  "<div>" +
+                  esc(pairError) +
+                  "</div></div>"
+                : "");
+          }
+          const optionsError =
+            state.mappingError && state.mappingErrorPair < 0
+              ? '<div class="notice notice--error" style="margin-top:10px">' +
+                ICON.alert +
+                "<div>" +
+                esc(state.mappingError) +
+                "</div></div>"
+              : "";
           return (
             '<section class="card">' +
             '<div class="card-head"><div><h2 class="card-title">' +
@@ -2892,38 +3883,12 @@
             '<button type="button" class="btn btn--ghost btn--sm" data-act="auto-map">' +
             ICON.wand +
             esc(t("autoMap")) +
-            "</button>" +
-            '<button type="button" class="btn btn--ghost btn--sm" data-act="add-pair">' +
+            '</button><button type="button" class="btn btn--ghost btn--sm" data-act="add-pair">' +
             ICON.plus +
             esc(t("addPair")) +
-            "</button>" +
-            "</div></div>" +
-            '<div class="map-source-line" style="margin-bottom:10px"><span class="chain-chip is-source"><span class="tag">' +
-            esc(t("srcTag")) +
-            "</span>" +
-            esc(scopeTableLabel("source")) +
-            '</span><span class="arrow">' +
-            ICON.arrow +
-            '</span><span class="chain-chip is-target"><span class="tag">' +
-            esc(t("dstTag")) +
-            "</span>" +
-            esc(scopeTableLabel("target")) +
-            "</span></div>" +
-            renderMappingRows() +
-            (unmapped.length
-              ? '<div class="notice" style="margin-top:10px">' +
-                ICON.alert +
-                "<div>" +
-                esc(t("unmappedSource", { list: unmapped.slice(0, 12).join(", ") + (unmapped.length > 12 ? ", …" : "") })) +
-                "</div></div>"
-              : "") +
-            (state.mappingError
-              ? '<div class="notice notice--error" style="margin-top:10px">' +
-                ICON.alert +
-                "<div>" +
-                esc(state.mappingError) +
-                "</div></div>"
-              : "") +
+            "</button></div></div>" +
+            renderPairTabs() +
+            body +
             "</section>" +
             '<section class="card">' +
             '<div class="card-head"><div><h2 class="card-title">' +
@@ -2956,19 +3921,23 @@
             " " +
             esc(t("optMaxRowsHint")) +
             "</p>" +
+            optionsError +
             "</section>" +
             '<div class="step-footer">' +
             '<button type="button" class="btn btn--ghost" data-act="goto" data-step="1">' +
             esc(t("back")) +
             "</button>" +
             '<div class="toolbar-group"><span class="hint">' +
+            esc(t("pairCount", { n: totalPairs })) +
+            " · " +
             esc(t("keySummary", { n: keyCount })) +
             '</span><button type="button" class="btn btn--primary" data-act="compare"' +
-            (comparing ? " disabled" : "") +
+            (comparing || !validPairCount ? " disabled" : "") +
             ">" +
-            (comparing ? '<span class="spinner spinner--xs"></span>' + esc(t("comparing")) : ICON.play + esc(t("compare"))) +
-            "</button></div>" +
-            "</div>"
+            (comparing
+              ? '<span class="spinner spinner--xs"></span>' + esc(t("compareNComparing", { n: validPairCount }))
+              : ICON.play + esc(t("compareN", { n: validPairCount }))) +
+            "</button></div></div>"
           );
         }
 
@@ -3075,86 +4044,149 @@
           );
         }
 
+        function miniStat(label, n, cls) {
+          if (!n) return "";
+          return (
+            '<span class="mini-stat mini--' +
+            cls +
+            '"><span class="dot"></span>' +
+            esc(label) +
+            " " +
+            n +
+            "</span>"
+          );
+        }
+
+        function renderErrorItem(e) {
+          const badge = ACTION_KEYS[e.action] ? actionBadge(e.action) : "";
+          return (
+            '<div class="err-item"><div class="err-head"><span class="err-index">' +
+            esc(t("errIndex", { index: (e.index || 0) + 1 })) +
+            "</span>" +
+            badge +
+            '<span class="hint mono">' +
+            esc(t("errKey", { key: e.key || "" })) +
+            "</span></div>" +
+            '<div class="err-msg">' +
+            esc(e.message || "") +
+            "</div>" +
+            (e.sql ? '<pre class="err-sql">' + esc(e.sql) + "</pre>" : "") +
+            "</div>"
+          );
+        }
+
         function renderReport() {
           const r = state.report;
           if (!r) return "";
-          let tone = "report--error";
-          let title = t("reportFail");
-          let icon = ICON.alert;
           if (r.rpcError) {
-            tone = "report--error";
-            title = t("reportFail");
-          } else if (r.success) {
-            tone = "report--ok";
-            title = t("reportOk");
-            icon = ICON.check;
-          } else if (r.rolledBack) {
-            tone = "report--error";
-            title = t("reportRolledBack");
-          } else {
-            tone = "report--warn";
-            title = t("reportPartial");
+            return (
+              '<section id="report-card" class="card report report--error">' +
+              '<div class="report-head"><span class="report-icon">' +
+              ICON.alert +
+              '</span><span class="report-title">' +
+              esc(t("reportFail")) +
+              '</span><span class="grow"></span><button type="button" class="btn btn--ghost btn--sm" data-act="recompare">' +
+              esc(t("reportRecompare")) +
+              "</button></div>" +
+              '<div class="err-msg">' +
+              esc(r.rpcError) +
+              "</div></section>"
+            );
           }
-          let body = "";
-          if (r.rpcError) {
-            body = '<div class="err-msg">' + esc(r.rpcError) + "</div>";
-          } else {
-            let note = "";
-            if (r.rolledBack) note = t("reportRolledNote");
-            else if (r.continueOnError && r.failed > 0) note = t("reportContinueNote");
-            const stats =
-              '<div class="report-stats">' +
-              "<span>" +
-              esc(t("reportStats", { total: r.total || 0, executed: r.executed || 0, failed: r.failed || 0, ms: r.elapsedMs || 0 })) +
-              "</span>" +
-              (r.rolledBack ? '<span class="action-badge action-badge--delete"><span class="dot"></span>' + esc(t("reportRolledNote")) + "</span>" : "") +
-              "</div>";
-            let errors = "";
-            if (r.errors && r.errors.length) {
-              errors =
-                '<div class="err-list">' +
-                r.errors
-                  .map((e) => {
-                    const badge = ACTION_KEYS[e.action]
-                      ? actionBadge(e.action)
-                      : "";
-                    return (
-                      '<div class="err-item"><div class="err-head"><span class="err-index">' +
-                      esc(t("errIndex", { index: (e.index || 0) + 1 })) +
-                      "</span>" +
-                      badge +
-                      '<span class="hint mono">' +
-                      esc(t("errKey", { key: e.key || "" })) +
-                      "</span></div>" +
-                      '<div class="err-msg">' +
-                      esc(e.message || "") +
-                      "</div>" +
-                      (e.sql ? '<pre class="err-sql">' + esc(e.sql) + "</pre>" : "") +
-                      "</div>"
-                    );
-                  })
-                  .join("") +
-                "</div>" +
-                (r.errorsTruncated ? '<div class="hint">' + esc(t("reportTruncated", { n: r.errors.length })) + "</div>" : "");
+          const tables = Array.isArray(r.tables) ? r.tables : [];
+          const failedTables = tables.filter((item) => !item.success);
+          let tone = "report--ok";
+          let title = t("reportOk");
+          let icon = ICON.check;
+          if (failedTables.length) {
+            if ((r.executed || 0) > 0) {
+              tone = "report--warn";
+              title = t("reportPartialBatch");
+              icon = ICON.alert;
+            } else {
+              tone = "report--error";
+              title = t("reportAllFailed");
+              icon = ICON.alert;
             }
-            body =
-              stats +
-              (note && !r.rolledBack ? '<div class="notice">' + ICON.alert + "<div>" + esc(note) + "</div></div>" : "") +
-              errors;
           }
+          let body =
+            '<div class="report-stats"><span>' +
+            esc(
+              t("reportStatsBatch", {
+                tables: tables.length,
+                total: r.total || 0,
+                executed: r.executed || 0,
+                failed: r.failed || 0,
+                ms: r.elapsedMs || 0,
+              }),
+            ) +
+            "</span></div>";
+          if (failedTables.length) {
+            const notes = [];
+            if (tables.some((item) => item.rolledBack)) notes.push(t("reportRolledNoteBatch"));
+            if (r.continueOnError && (r.failed || 0) > 0) notes.push(t("reportContinueNote"));
+            body += notes
+              .map(
+                (note) =>
+                  '<div class="notice">' + ICON.alert + "<div>" + esc(note) + "</div></div>",
+              )
+              .join("");
+          }
+          let blocks = "";
+          for (const item of tables) {
+            let badge = "";
+            if (item.success) {
+              badge = '<span class="table-report-status is-ok">' + esc(t("reportTableOk")) + "</span>";
+            } else if (item.rolledBack) {
+              badge = '<span class="table-report-status is-error">' + esc(t("reportTableRolledBack")) + "</span>";
+            } else if ((item.executed || 0) > 0) {
+              badge = '<span class="table-report-status is-warn">' + esc(t("reportTablePartial")) + "</span>";
+            } else {
+              badge = '<span class="table-report-status is-error">' + esc(t("reportTableFailed")) + "</span>";
+            }
+            const src = entryTableName(item, "source");
+            const tgt = entryTableName(item, "target");
+            let inner =
+              '<div class="table-report-head"><span class="table-report-name">' +
+              esc(src + " → " + tgt) +
+              "</span>" +
+              badge +
+              '<span class="hint">' +
+              esc(
+                t("reportTableStats", {
+                  total: item.total || 0,
+                  executed: item.executed || 0,
+                  failed: item.failed || 0,
+                  ms: item.elapsedMs || 0,
+                }),
+              ) +
+              "</span></div>";
+            if (item.error) {
+              inner += '<div class="err-msg">' + esc(item.error) + "</div>";
+            }
+            if (item.errors && item.errors.length) {
+              inner +=
+                '<div class="err-list">' +
+                item.errors.map((e) => renderErrorItem(e)).join("") +
+                "</div>" +
+                (item.errorsTruncated
+                  ? '<div class="hint">' + esc(t("reportTruncated", { n: item.errors.length })) + "</div>"
+                  : "");
+            }
+            blocks +=
+              '<div class="table-report' + (item.success ? "" : " is-failed") + '">' + inner + "</div>";
+          }
+          body += blocks;
           return (
             '<section id="report-card" class="card report ' +
             tone +
-            '">' +
-            '<div class="report-head"><span class="report-icon">' +
+            '"><div class="report-head"><span class="report-icon">' +
             icon +
             '</span><span class="report-title">' +
             esc(title) +
-            '</span><span class="grow"></span>' +
-            '<button type="button" class="btn btn--ghost btn--sm" data-act="recompare">' +
+            '</span><span class="grow"></span><button type="button" class="btn btn--ghost btn--sm" data-act="recompare">' +
             esc(t("reportRecompare")) +
-            "</button>" +
-            '<button type="button" class="btn btn--ghost btn--sm" data-act="report-toggle">' +
+            '</button><button type="button" class="btn btn--ghost btn--sm" data-act="report-toggle">' +
             esc(state.reportCollapsed ? t("reportExpand") : t("reportCollapse")) +
             "</button></div>" +
             (state.reportCollapsed ? "" : body) +
@@ -3162,122 +4194,105 @@
           );
         }
 
-        function renderSameState() {
+        function renderSameState(all) {
+          const title = all ? t("allTablesSame") : t("someTablesSame");
+          const bodyText = all ? t("allTablesSameBody") : t("someTablesSameBody");
           return (
-            '<section class="card same-state">' +
-            '<div class="circle">' +
+            '<section class="card same-state' +
+            (all ? "" : " same-state--compact") +
+            '"><div class="circle">' +
             ICON.check +
             "</div><h3>" +
-            esc(t("sameTitle")) +
+            esc(title) +
             '</h3><p class="hint">' +
-            esc(t("sameBody")) +
-            '</p><div class="row-actions">' +
-            '<button type="button" class="btn btn--ghost" data-act="goto" data-step="2">' +
+            esc(bodyText) +
+            "</p>" +
+            (all
+              ? '<div class="row-actions"><button type="button" class="btn btn--ghost" data-act="goto" data-step="2">' +
+                esc(t("actBackMap")) +
+                '</button><button type="button" class="btn btn--ghost" data-act="recompare">' +
+                esc(t("actRedo")) +
+                '</button><button type="button" class="btn btn--ghost btn--danger-text" data-act="discard">' +
+                esc(t("actDiscard")) +
+                "</button></div>"
+              : "") +
+            "</section>"
+          );
+        }
+
+        function renderResultList(entries) {
+          let html = '<div class="result-list">';
+          entries.forEach((entry, index) => {
+            const active = index === state.currentResult;
+            if (entry.status === "ok") {
+              const counts = entry.counts || {};
+              const selected = entry.page ? entry.page.selectedCount || 0 : 0;
+              html +=
+                '<button type="button" class="result-card' +
+                (active ? " is-active" : "") +
+                '" data-act="select-result" data-index="' +
+                index +
+                '"><div class="result-card-head"><span class="result-card-name">' +
+                esc(shortEntryTable(entry, "source") || "—") +
+                '</span><span class="arrow">' +
+                ICON.arrow +
+                '</span><span class="result-card-name">' +
+                esc(shortEntryTable(entry, "target") || "—") +
+                "</span></div>" +
+                '<div class="result-card-meta">' +
+                miniStat(t("actInsert"), counts.insert || 0, "insert") +
+                miniStat(t("actUpdate"), counts.update || 0, "update") +
+                miniStat(t("actDelete"), counts.delete || 0, "delete") +
+                miniStat(t("actSame"), counts.same || 0, "same") +
+                (selected ? '<span class="result-sel">' + esc(t("resultSelectedBadge", { n: selected })) + "</span>" : "") +
+                "</div></button>";
+            } else {
+              html +=
+                '<button type="button" class="result-card result-card--error' +
+                (active ? " is-active" : "") +
+                '" data-act="select-result" data-index="' +
+                index +
+                '"><div class="result-card-head"><span class="result-card-name">' +
+                esc(shortEntryTable(entry, "source") || "—") +
+                '</span><span class="arrow">' +
+                ICON.arrow +
+                '</span><span class="result-card-name">' +
+                esc(shortEntryTable(entry, "target") || "—") +
+                '</span></div><div class="result-card-meta"><span class="mini-stat mini--error"><span class="dot"></span>' +
+                esc(t("resultTableError")) +
+                "</span></div></button>";
+            }
+          });
+          return html + "</div>";
+        }
+
+        function renderTableError(entry) {
+          return (
+            '<section class="card table-error-card"><div class="table-error-title">' +
+            ICON.alert +
+            esc(t("resultTableError")) +
+            " · " +
+            esc(shortEntryTable(entry, "source") + " → " + shortEntryTable(entry, "target")) +
+            '</div><div class="err-msg">' +
+            esc(entry.error || t("unknownError")) +
+            '</div><p class="hint">' +
+            esc(t("resultTableErrorHint")) +
+            '</p><div class="table-error-actions"><button type="button" class="btn btn--ghost btn--sm" data-act="goto" data-step="2">' +
             esc(t("actBackMap")) +
-            "</button>" +
-            '<button type="button" class="btn btn--ghost" data-act="recompare">' +
+            '</button><button type="button" class="btn btn--ghost btn--sm" data-act="recompare">' +
             esc(t("actRedo")) +
-            "</button>" +
-            '<button type="button" class="btn btn--ghost btn--danger-text" data-act="discard">' +
-            esc(t("actDiscard")) +
             "</button></div></section>"
           );
         }
 
-        function renderStep3() {
-          const diff = state.diff;
-          const p = state.page;
-          const counts = p.counts || diff.counts;
-          const columns = diff.columns || [];
-          const canRun = p.selectedCount > 0 && !state.busy && !state.executed;
-          const execBusy = state.busy === "execute";
-
-          let html = "";
-          html +=
-            '<section class="card"><div class="diff-head-row"><div class="diff-title"><div class="eyebrow">' +
-            esc(t("diffTitle")) +
-            '</div><div class="chain"><span class="chain-chip is-source"><span class="tag">' +
-            esc(t("srcTag")) +
-            "</span>" +
-            esc(scopeTableLabel("source")) +
-            '</span><span class="arrow">' +
-            ICON.arrow +
-            '</span><span class="chain-chip is-target"><span class="tag">' +
-            esc(t("dstTag")) +
-            "</span>" +
-            esc(scopeTableLabel("target")) +
-            '</span></div><div class="hint">' +
-            esc(t("diffStats", { s: diff.sourceRows, t: diff.targetRows, ms: diff.elapsedMs })) +
-            "</div></div>" +
-            renderTabs(counts) +
-            "</div></section>";
-
-          if (diff.warnings && diff.warnings.length) {
-            html +=
-              '<div class="notice notice--warn">' +
-              ICON.alert +
-              "<div><b>" +
-              esc(t("warnTitle")) +
-              "</b><ul class=\"warn-list\">" +
-              diff.warnings.map((w) => "<li>" + esc(w) + "</li>").join("") +
-              "</ul></div></div>";
-          }
-
-          html += renderReport();
-
-          if (counts.changed === 0) {
-            html += renderSameState();
-            return html;
-          }
-
-          html +=
-            '<div class="card toolbar"><div class="toolbar-group">' +
-            '<button type="button" class="btn btn--ghost btn--sm" data-act="select-all"' +
-            (state.busy || state.executed ? " disabled" : "") +
-            ">" +
-            esc(t("selAll")) +
-            "</button>" +
-            '<button type="button" class="btn btn--ghost btn--sm" data-act="select-none"' +
-            (state.busy || state.executed ? " disabled" : "") +
-            ">" +
-            esc(t("selNone")) +
-            "</button>" +
-            (counts.delete
-              ? '<button type="button" class="btn btn--ghost btn--sm" data-act="select-deletes"' +
-                (state.busy || state.executed ? " disabled" : "") +
-                ">" +
-                esc(t("selDeletes")) +
-                "</button>"
-              : "") +
-            '</div><div class="toolbar-group toolbar-group--right">' +
-            '<button type="button" class="btn btn--ghost btn--sm" data-act="goto" data-step="2"' +
-            (execBusy ? " disabled" : "") +
-            ">" +
-            esc(t("actBackMap")) +
-            "</button>" +
-            '<button type="button" class="btn btn--ghost btn--sm" data-act="preview"' +
-            (canRun ? "" : " disabled") +
-            ">" +
-            ICON.eye +
-            esc(t("actPreview")) +
-            "</button>" +
-            '<button type="button" class="btn btn--primary btn--sm" data-act="execute"' +
-            (canRun ? "" : " disabled") +
-            ">" +
-            (execBusy ? '<span class="spinner spinner--xs"></span>' : ICON.play) +
-            esc(p.selectedCount ? t("actExecuteN", { n: p.selectedCount }) : t("actExecute")) +
-            "</button>" +
-            '<button type="button" class="btn btn--ghost btn--sm btn--danger-text" data-act="discard"' +
-            (execBusy ? " disabled" : "") +
-            ">" +
-            esc(t("actDiscard")) +
-            "</button>" +
-            "</div></div>";
-
+        function renderGrid(entry, p) {
+          const counts = p.counts || entry.counts || {};
+          const columns = entry.columns || [];
           const allOnPageSelected =
-            p.rows.some((r) => r.action !== "same") && p.rows.filter((r) => r.action !== "same").every((r) => r.selected);
-
-          let headCells = '<th class="c-check"><input type="checkbox" class="checkbox" data-change="page-select-all"' +
+            p.rows.some((row) => row.action !== "same") &&
+            p.rows.filter((row) => row.action !== "same").every((row) => row.selected);
+          let headCells =
+            '<th class="c-check"><input type="checkbox" class="checkbox" data-change="page-select-all"' +
             (allOnPageSelected ? " checked" : "") +
             (state.executed || state.busy ? " disabled" : "") +
             ' title="' +
@@ -3316,7 +4331,7 @@
               esc(t("pageSize", { n: size })) +
               "</option>";
           }
-          html +=
+          return (
             '<section class="card grid-card"><div class="grid-wrap"><table class="grid"><thead><tr>' +
             headCells +
             "</tr></thead><tbody>" +
@@ -3337,8 +4352,153 @@
             (nextDisabled ? " disabled" : "") +
             ">" +
             esc(t("btnNext")) +
-            "</button></div></div></section>";
-          return html;
+            "</button></div></div></section>"
+          );
+        }
+
+        function renderStep3() {
+          const batch = state.batch;
+          if (!batch) return renderStep1();
+          const entries = batch.results || [];
+          const okCount = entries.filter((entry) => entry.status === "ok").length;
+          const errCount = entries.length - okCount;
+          const agg = batchCounts();
+          const aggSelected = batchSelectedTotal();
+          const executed = state.executed;
+          let totalSrc = 0;
+          let totalTgt = 0;
+          let sumMs = 0;
+          for (const entry of entries) {
+            if (entry.status !== "ok") continue;
+            totalSrc += entry.sourceRows || 0;
+            totalTgt += entry.targetRows || 0;
+            sumMs += entry.elapsedMs || 0;
+          }
+          const elapsed = (batch.summary && typeof batch.summary.elapsedMs === "number" && batch.summary.elapsedMs) || sumMs;
+          const allSame = okCount > 0 && errCount === 0 && agg.changed === 0;
+          const entry = entries[state.currentResult];
+          const p = state.page;
+          const busySelecting = !!state.busy || executed;
+
+          let html = "";
+          html +=
+            '<section class="card"><div class="diff-head-row"><div class="diff-title"><div class="eyebrow">' +
+            esc(t("diffTitle")) +
+            '</div><div class="hint">' +
+            esc(
+              t("resultStats", {
+                tables: entries.length,
+                s: totalSrc,
+                t: totalTgt,
+                ms: elapsed,
+              }),
+            ) +
+            '</div></div><div class="diff-title" style="align-items:flex-end"><div class="hint">' +
+            esc(t("resultTables", { n: entries.length })) +
+            '</div><div class="result-summary">' +
+            miniStat(t("actInsert"), agg.insert, "insert") +
+            miniStat(t("actUpdate"), agg.update, "update") +
+            miniStat(t("actDelete"), agg.delete, "delete") +
+            miniStat(t("actSame"), agg.same, "same") +
+            "</div></div></div>" +
+            renderResultList(entries) +
+            "</section>";
+
+          html += renderReport();
+
+          if (allSame) {
+            return html + renderSameState(true);
+          }
+
+          const curOk = entry && entry.status === "ok";
+          const curChanged = curOk && entry.counts && entry.counts.changed > 0;
+          const canRun = agg.changed > 0 && aggSelected > 0 && !state.busy && !executed;
+          const execBusy = state.busy === "execute";
+          const canSelectCur = curOk && curChanged && !busySelecting;
+          const curCounts = curOk ? p.counts || entry.counts || {} : { delete: 0 };
+
+          html +=
+            '<div class="card toolbar"><div class="toolbar-group">' +
+            '<button type="button" class="btn btn--ghost btn--sm" data-act="select-all"' +
+            (canSelectCur ? "" : " disabled") +
+            ">" +
+            esc(t("curAll")) +
+            '</button><button type="button" class="btn btn--ghost btn--sm" data-act="select-none"' +
+            (canSelectCur ? "" : " disabled") +
+            ">" +
+            esc(t("curNone")) +
+            "</button>" +
+            (curCounts.delete
+              ? '<button type="button" class="btn btn--ghost btn--sm" data-act="select-deletes"' +
+                (canSelectCur ? "" : " disabled") +
+                ">" +
+                esc(t("curDeletes")) +
+                "</button>"
+              : "") +
+            '</div><div class="toolbar-group toolbar-group--right">' +
+            '<button type="button" class="btn btn--ghost btn--sm" data-act="goto" data-step="2"' +
+            (execBusy ? " disabled" : "") +
+            ">" +
+            esc(t("actBackMap")) +
+            '</button><button type="button" class="btn btn--ghost btn--sm" data-act="preview"' +
+            (canRun ? "" : " disabled") +
+            ">" +
+            ICON.eye +
+            esc(t("actPreview")) +
+            '</button><button type="button" class="btn btn--primary btn--sm" data-act="execute"' +
+            (canRun ? "" : " disabled") +
+            ">" +
+            (execBusy ? '<span class="spinner spinner--xs"></span>' : ICON.play) +
+            esc(aggSelected ? t("actExecuteN", { n: aggSelected }) : t("actExecute")) +
+            '</button><button type="button" class="btn btn--ghost btn--sm btn--danger-text" data-act="discard"' +
+            (execBusy ? " disabled" : "") +
+            ">" +
+            esc(t("actDiscard")) +
+            "</button></div></div>";
+
+          if (!entry) return html;
+          if (entry.status !== "ok") return html + renderTableError(entry);
+
+          const counts = entry.counts || {};
+          html +=
+            '<section class="card"><div class="diff-head-row"><div class="diff-title"><div class="eyebrow">' +
+            esc(t("currentTable")) +
+            '</div><div class="chain"><span class="chain-chip is-source"><span class="tag">' +
+            esc(t("srcTag")) +
+            "</span>" +
+            esc(scopeTableLabel("source")) +
+            '</span><span class="arrow">' +
+            ICON.arrow +
+            '</span><span class="chain-chip is-target"><span class="tag">' +
+            esc(t("dstTag")) +
+            "</span>" +
+            esc(scopeTableLabel("target")) +
+            '</span></div><div class="hint">' +
+            esc(
+              t("diffStats", {
+                s: entry.sourceRows || 0,
+                t: entry.targetRows || 0,
+                ms: entry.elapsedMs || 0,
+              }),
+            ) +
+            "</div></div>" +
+            (counts.changed > 0 ? renderTabs(counts) : "") +
+            "</div>" +
+            (entry.warnings && entry.warnings.length
+              ? '<div class="notice notice--warn" style="margin-top:12px">' +
+                ICON.alert +
+                "<div><b>" +
+                esc(t("warnTitle")) +
+                '</b><ul class="warn-list">' +
+                entry.warnings.map((w) => "<li>" + esc(w) + "</li>").join("") +
+                "</ul></div></div>"
+              : "") +
+            "</section>";
+
+          if (!counts.changed) {
+            return html + renderSameState(false);
+          }
+          return html + renderGrid(entry, p);
         }
 
         // ---------- modals ----------
@@ -3356,16 +4516,47 @@
           } else if (!pv.totalStatements) {
             body = '<div class="notice">' + ICON.alert + "<div>" + esc(t("previewEmpty")) + "</div></div>";
           } else {
+            const sections = Array.isArray(pv.tables) ? pv.tables : [];
+            const dialect = pv.dialect || "—";
             body =
               '<div class="hint">' +
-              esc(t("previewInfo", { table: pv.table, dialect: pv.dialect, total: pv.totalStatements })) +
+              esc(
+                t("previewInfoBatch", {
+                  tables: sections.length,
+                  dialect: dialect,
+                  total: pv.totalStatements,
+                }),
+              ) +
               "</div>" +
               (pv.truncated
-                ? '<div class="notice notice--warn">' + ICON.alert + "<div>" + esc(t("previewTrunc", { shown: pv.returned, total: pv.totalStatements })) + "</div></div>"
+                ? '<div class="notice notice--warn">' +
+                  ICON.alert +
+                  "<div>" +
+                  esc(t("previewTrunc", { shown: pv.returned, total: pv.totalStatements })) +
+                  "</div></div>"
                 : "") +
-              '<pre class="sql" tabindex="0">' +
-              esc(pv.sql) +
-              "</pre>";
+              sections
+                .map((sec) => {
+                  const head =
+                    '<div class="preview-section-head"><span class="hint">' +
+                    esc(
+                      t("previewSectionInfo", {
+                        table: sec.table || "",
+                        dialect: sec.dialect || "",
+                        total: sec.totalStatements || 0,
+                      }),
+                    ) +
+                    "</span>" +
+                    (sec.truncated
+                      ? '<span class="mini-stat mini--update">' + esc(t("previewTrunc", { shown: sec.returned || 0, total: sec.totalStatements || 0 })) + "</span>"
+                      : "") +
+                    "</div>";
+                  const content = sec.returned
+                    ? '<pre class="sql" tabindex="0">' + esc(sec.sql || "") + "</pre>"
+                    : '<div class="hint">' + esc(t("previewSectionEmpty")) + "</div>";
+                  return '<div class="preview-section">' + head + content + "</div>";
+                })
+                .join("");
           }
           const hasSql = !!(pv && pv.totalStatements > 0);
           const canExec = hasSql && !state.executed && !state.busy;
@@ -3397,43 +4588,58 @@
         }
 
         function renderConfirmModal() {
-          const actions = state.page.selectedByAction || { insert: 0, update: 0, delete: 0, total: 0 };
-          const total = selectedTotal();
-          const connId = (state.diffScope && state.diffScope.target && state.diffScope.target.connectionId) || state.target.connectionId;
-          const conn = selectedConn(connId);
-          const targetLabel = scopeTableLabel("target");
-          let body;
           if (state.executing) {
             const done = state.executing.done || 0;
             const all = state.executing.total || 0;
             const percent = all > 0 ? Math.min(100, Math.round((done / all) * 100)) : 0;
-            body =
-              '<div class="progress-line"><span class="spinner"></span><span>' +
-              esc(t("confirmRunning", { done: done, total: all })) +
-              '</span></div><div class="progress"><div class="progress-bar" style="width:' +
-              percent +
-              '%"></div></div>';
             return (
-              '<div class="backdrop"><div class="modal" role="dialog" aria-modal="true"><div class="modal-head"><h2>' +
+              '<div class="backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="' +
+              esc(t("confirmTitle")) +
+              '"><div class="modal-head"><h2>' +
               esc(t("actExecute")) +
-              '</h2></div><div class="modal-body">' +
-              body +
-              "</div></div></div>"
+              '</h2></div><div class="modal-body"><div class="progress-line"><span class="spinner"></span><span>' +
+              esc(t("confirmRunning", { done: done, total: all })) +
+              "</span></div>" +
+              (state.executing.table
+                ? '<div class="hint">' + esc(state.executing.table) + "</div>"
+                : "") +
+              '<div class="progress"><div class="progress-bar" style="width:' +
+              percent +
+              '%"></div></div></div></div></div>'
             );
           }
+          const entries = state.batch ? state.batch.results : [];
+          const rows = [];
+          for (const entry of entries) {
+            if (entry.status !== "ok" || !entry.page) continue;
+            const a = entry.page.selectedByAction || {};
+            const total = a.total || 0;
+            if (!total) continue;
+            rows.push({ entry: entry, actions: a, total: total });
+          }
+          const total = batchSelectedTotal();
           let chips = "";
-          if (actions.delete) chips += '<span class="chip chip--delete">' + esc(t("confirmDel", { n: actions.delete })) + "</span>";
-          if (actions.update) chips += '<span class="chip chip--update">' + esc(t("confirmUpd", { n: actions.update })) + "</span>";
-          if (actions.insert) chips += '<span class="chip chip--insert">' + esc(t("confirmIns", { n: actions.insert })) + "</span>";
-          body =
+          for (const item of rows) {
+            let rowChips = "";
+            if (item.actions.delete) rowChips += '<span class="chip chip--delete">' + esc(t("confirmDel", { n: item.actions.delete })) + "</span>";
+            if (item.actions.update) rowChips += '<span class="chip chip--update">' + esc(t("confirmUpd", { n: item.actions.update })) + "</span>";
+            if (item.actions.insert) rowChips += '<span class="chip chip--insert">' + esc(t("confirmIns", { n: item.actions.insert })) + "</span>";
+            chips +=
+              '<div class="confirm-table-row"><span class="confirm-table-name">' +
+              esc(shortEntryTable(item.entry, "source") + " → " + shortEntryTable(item.entry, "target")) +
+              '</span><div class="confirm-chips">' +
+              rowChips +
+              "</div></div>";
+          }
+          const body =
             '<p class="confirm-lead">' +
-            esc(t("confirmLead", { table: targetLabel, conn: conn ? conn.name : connId, total: total })) +
-            '</p><div class="confirm-chips">' +
+            esc(t("confirmLeadBatch", { tables: rows.length, total: total })) +
+            '</p><div class="confirm-table-list">' +
             chips +
             '</div><div class="notice notice--warn">' +
             ICON.alert +
             "<div>" +
-            esc(t("confirmTx")) +
+            esc(t("confirmTxBatch")) +
             '</div></div><label class="check-line"><input type="checkbox" class="checkbox" data-change="continue-on-error"' +
             (state.continueOnError ? " checked" : "") +
             "> " +
@@ -3474,11 +4680,30 @@
             case "goto": {
               if (state.busy) return;
               const step = Number(target.dataset.step);
-              if (step === 2 && !(canProceed() || state.pairs.length)) return;
-              if (step === 3 && !state.diff) return;
-              state.step = step;
+              if (step === 2) {
+                if (!canProceed()) return;
+                state.step = 2;
+                state.error = "";
+                state.mappingError = "";
+                state.mappingErrorPair = -1;
+                ensureCurrentPairIndex();
+                render();
+                scrollMainTop();
+                await ensureMappingLoaded();
+                return;
+              }
+              if (step === 3) {
+                if (!state.batch) return;
+                state.step = 3;
+                state.error = "";
+                render();
+                scrollMainTop();
+                return;
+              }
+              state.step = 1;
               state.error = "";
-              if (step !== 2) state.mappingError = "";
+              state.mappingError = "";
+              state.mappingErrorPair = -1;
               render();
               scrollMainTop();
               return;
@@ -3486,28 +4711,58 @@
             case "swap":
               swapSides();
               return;
+            case "auto-pair":
+              autoPairAll();
+              return;
+            case "add-table-pair":
+              addEmptyTablePair();
+              return;
+            case "remove-table-pair":
+              removeTablePair(Number(target.dataset.index));
+              return;
+            case "select-pair": {
+              const index = Number(target.dataset.index);
+              if (!state.tablePairs[index]) return;
+              state.currentPairIndex = index;
+              state.mappingError = "";
+              state.mappingErrorPair = -1;
+              render();
+              return;
+            }
             case "auto-map":
               dropDiffQuietly();
-              refreshPairsFromMeta();
+              autoMapPair(currentPair());
               state.mappingError = "";
+              state.mappingErrorPair = -1;
               render();
               return;
-            case "add-pair":
+            case "add-pair": {
+              const pair = currentPair();
+              if (!pair) return;
               dropDiffQuietly();
-              state.pairs.push({ source: "", target: "", key: false });
+              if (!pair.columns) pair.columns = [];
+              pair.columns.push({ source: "", target: "", key: false });
               state.mappingError = "";
+              state.mappingErrorPair = -1;
               render();
               return;
+            }
             case "remove-pair": {
+              const pair = currentPair();
+              if (!pair || !pair.columns) return;
               dropDiffQuietly();
-              const index = Number(target.dataset.index);
-              state.pairs.splice(index, 1);
+              pair.columns.splice(Number(target.dataset.index), 1);
               state.mappingError = "";
+              state.mappingErrorPair = -1;
               render();
               return;
             }
             case "compare":
               await runCompare();
+              return;
+            case "select-result":
+              if (state.busy === "execute") return;
+              await activateResult(Number(target.dataset.index));
               return;
             case "filter":
               await changeFilter(target.dataset.filter);
@@ -3604,40 +4859,54 @@
                 case "namespace":
                   await onNamespaceChange(el.dataset.side, el.value);
                   break;
-                case "table":
-                  await onTableChange(el.dataset.side, el.value);
+                case "table-toggle":
+                  toggleTable(el.dataset.side, el.dataset.table, !!el.checked);
+                  break;
+                case "table-pair-source":
+                  setPairTable(Number(el.dataset.index), "source", el.value);
+                  break;
+                case "table-pair-target":
+                  setPairTable(Number(el.dataset.index), "target", el.value);
                   break;
                 case "pair-source":
                 case "pair-target": {
-                  const index = Number(el.dataset.index);
-                  const pair = state.pairs[index];
-                  if (!pair) break;
+                  const pair = currentPair();
+                  if (!pair || !pair.columns) break;
+                  const p = pair.columns[Number(el.dataset.index)];
+                  if (!p) break;
                   dropDiffQuietly();
-                  if (kind === "pair-source") pair.source = el.value;
-                  else pair.target = el.value;
-                  if (!pair.source || !pair.target) pair.key = false;
+                  if (kind === "pair-source") p.source = el.value;
+                  else p.target = el.value;
+                  if (!p.source || !p.target) p.key = false;
                   state.mappingError = "";
+                  state.mappingErrorPair = -1;
                   render();
                   break;
                 }
                 case "key": {
-                  const pair = state.pairs[Number(el.dataset.index)];
-                  if (!pair) break;
+                  const pair = currentPair();
+                  if (!pair || !pair.columns) break;
+                  const p = pair.columns[Number(el.dataset.index)];
+                  if (!p) break;
                   dropDiffQuietly();
-                  pair.key = !!el.checked;
+                  p.key = !!el.checked;
                   state.mappingError = "";
+                  state.mappingErrorPair = -1;
+                  render();
                   break;
                 }
-                case "option": {
+                case "option":
                   dropDiffQuietly();
                   state.options[el.dataset.option] = !!el.checked;
                   state.mappingError = "";
+                  state.mappingErrorPair = -1;
                   break;
-                }
                 case "option-max-rows": {
                   const value = Number(el.value);
                   if (isFinite(value) && value >= 1) state.options.maxRows = Math.min(1000000, Math.floor(value));
                   dropDiffQuietly();
+                  state.mappingError = "";
+                  state.mappingErrorPair = -1;
                   render();
                   break;
                 }
@@ -3657,7 +4926,7 @@
                   break;
                 case "page-size": {
                   const size = Number(el.value) || 100;
-                  state.page.limit = size;
+                  if (state.page) state.page.limit = size;
                   await loadPage(0);
                   render();
                   break;
@@ -3684,8 +4953,9 @@
             const side = el.dataset.side;
             const s = state[side];
             if (s && s.filter !== el.value) {
-              if (state.diff) dropDiffQuietly();
+              if (state.batch) dropDiffQuietly();
               s.filter = el.value;
+              state.error = "";
             }
           }
         });

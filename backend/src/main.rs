@@ -21,12 +21,14 @@ use serde_json::json;
 use serde_json::Value as Json;
 
 use crate::dialect::Dialect;
-use crate::diff::{compare, Action, ColumnPairInfo, CompareData, DiffResult};
+use crate::diff::{compare, Action, ColumnPairInfo, CompareData, Counts, DiffResult};
 use crate::driver::{ColumnMeta, ConnSpec, Session, TableMeta};
 use crate::value::CompareRules;
 
 const PLUGIN_ID: &str = "com.dbxsync.datasync";
-const MAX_DIFFS: usize = 8;
+const MAX_DIFFS: usize = 64;
+const MAX_BATCHES: usize = 8;
+const MAX_TABLES_PER_SYNC: usize = 20;
 const DEFAULT_MAX_ROWS: usize = 100_000;
 const HARD_MAX_ROWS: usize = 1_000_000;
 const MAX_REPORTED_ERRORS: usize = 100;
@@ -58,10 +60,45 @@ impl DiffStore {
     }
 }
 
+/// Keeps the diff ids that belong to each multi-table comparison batch.
+#[derive(Default)]
+struct BatchStore {
+    map: HashMap<String, Vec<String>>,
+    order: VecDeque<String>,
+}
+
+impl BatchStore {
+    /// Registers a batch and returns diff ids of evicted older batches so their
+    /// memory can be released from the diff store as well.
+    fn insert(&mut self, id: String, diff_ids: Vec<String>) -> Vec<String> {
+        let mut evicted = Vec::new();
+        while self.order.len() >= MAX_BATCHES {
+            if let Some(oldest) = self.order.pop_front() {
+                if let Some(ids) = self.map.remove(&oldest) {
+                    evicted.extend(ids);
+                }
+            }
+        }
+        self.order.push_back(id.clone());
+        self.map.insert(id, diff_ids);
+        evicted
+    }
+
+    fn get(&self, id: &str) -> Option<Vec<String>> {
+        self.map.get(id).cloned()
+    }
+
+    fn remove(&mut self, id: &str) -> Option<Vec<String>> {
+        self.order.retain(|item| item != id);
+        self.map.remove(id)
+    }
+}
+
 #[derive(Default)]
 struct Plugin {
     sessions: Mutex<HashMap<String, Arc<Session>>>,
     diffs: Mutex<DiffStore>,
+    batches: Mutex<BatchStore>,
     seq: AtomicU64,
 }
 
@@ -192,6 +229,14 @@ fn auto_map_pairs(source: &TableMeta, target: &TableMeta) -> Vec<(String, String
     pairs
 }
 
+struct BatchWork {
+    diff_id: String,
+    target_connection_id: String,
+    source_table: Json,
+    target_table: Json,
+    statements: Vec<sqlgen::Statement>,
+}
+
 fn parse_spec(params: &Json) -> Result<ConnSpec, String> {
     let connection = params
         .get("connection")
@@ -303,6 +348,13 @@ impl Plugin {
             .ok_or_else(|| failed("The comparison result has expired. Run the comparison again."))
     }
 
+    fn batch_diff_ids(&self, batch_id: &str) -> Result<Vec<String>, PluginError> {
+        let batches = self.batches.lock().map_err(|_| failed("Batch store is poisoned"))?;
+        batches
+            .get(batch_id)
+            .ok_or_else(|| failed("The comparison result has expired. Run the comparison again."))
+    }
+
     fn handle_test(&self, params: &Json) -> Result<Json, PluginError> {
         let spec = parse_spec(params).map_err(bad_request)?;
         match Session::connect(&spec) {
@@ -395,18 +447,16 @@ impl Plugin {
         Ok(meta.to_json())
     }
 
-    fn handle_compare(&self, params: &Json) -> Result<Json, PluginError> {
+    fn compare_table(
+        &self,
+        source_ref: &TableRef,
+        target_ref: &TableRef,
+        pairs_param: Option<&Json>,
+        key_param: Option<&Json>,
+        rules: CompareRules,
+        max_rows: usize,
+    ) -> Result<DiffResult, PluginError> {
         let started = Instant::now();
-        let source_ref = parse_table_ref(params.get("source"), "source")?;
-        let target_ref = parse_table_ref(params.get("target"), "target")?;
-        let rules = parse_rules(params.get("options"));
-        let max_rows = params
-            .get("options")
-            .and_then(|options| options.get("maxRows"))
-            .and_then(Json::as_u64)
-            .unwrap_or(DEFAULT_MAX_ROWS as u64)
-            .clamp(1, HARD_MAX_ROWS as u64) as usize;
-
         let source_session = self.require_session(&source_ref.connection_id)?;
         let target_session = self.require_session(&target_ref.connection_id)?;
         let source_ns = source_session
@@ -423,7 +473,7 @@ impl Plugin {
             .map_err(failed)?;
 
         // --- column mapping ---
-        let requested_pairs = parse_pairs(params.get("pairs"))?;
+        let requested_pairs = parse_pairs(pairs_param)?;
         let pairs: Vec<(String, String)> = match requested_pairs {
             Some(list) if !list.is_empty() => {
                 let mut seen_source = HashSet::new();
@@ -457,7 +507,7 @@ impl Plugin {
         }
 
         // --- match key ---
-        let requested_keys = parse_pairs(params.get("keyPairs"))?;
+        let requested_keys = parse_pairs(key_param)?;
         let key_indexes: Vec<usize> = match requested_keys {
             Some(list) if !list.is_empty() => {
                 let mut indexes: Vec<usize> = Vec::new();
@@ -608,8 +658,8 @@ impl Plugin {
         .map_err(bad_request)?;
 
         let diff_id = format!("diff-{}", self.seq.fetch_add(1, Ordering::Relaxed) + 1);
-        let result = DiffResult {
-            id: diff_id.clone(),
+        Ok(DiffResult {
+            id: diff_id,
             target_connection_id: target_ref.connection_id.clone(),
             target_dialect: target_session.dialect,
             source_namespace: Some(source_ns),
@@ -624,11 +674,157 @@ impl Plugin {
             target_rows: target_row_count,
             elapsed_ms: started.elapsed().as_millis() as u64,
             warnings,
-        };
+        })
+    }
+
+    fn handle_compare(&self, params: &Json) -> Result<Json, PluginError> {
+        let source_ref = parse_table_ref(params.get("source"), "source")?;
+        let target_ref = parse_table_ref(params.get("target"), "target")?;
+        let rules = parse_rules(params.get("options"));
+        let max_rows = params
+            .get("options")
+            .and_then(|options| options.get("maxRows"))
+            .and_then(Json::as_u64)
+            .unwrap_or(DEFAULT_MAX_ROWS as u64)
+            .clamp(1, HARD_MAX_ROWS as u64) as usize;
+        let result = self.compare_table(
+            &source_ref,
+            &target_ref,
+            params.get("pairs"),
+            params.get("keyPairs"),
+            rules,
+            max_rows,
+        )?;
         let summary = result.summary_json();
+        let diff_id = result.id.clone();
         let mut store = self.diffs.lock().map_err(|_| failed("Diff store is poisoned"))?;
         store.insert(diff_id, result);
         Ok(summary)
+    }
+
+    fn handle_compare_tables(&self, params: &Json, emitter: &PluginEmitter) -> Result<Json, PluginError> {
+        let started = Instant::now();
+        let tables = params
+            .get("tables")
+            .and_then(Json::as_array)
+            .ok_or_else(|| bad_request("'tables' must be an array of table pairs"))?;
+        if tables.is_empty() {
+            return Err(bad_request("Select at least one table to compare"));
+        }
+        if tables.len() > MAX_TABLES_PER_SYNC {
+            return Err(bad_request(format!(
+                "At most {MAX_TABLES_PER_SYNC} tables can be compared and synchronized at once"
+            )));
+        }
+        let rules = parse_rules(params.get("options"));
+        let max_rows = params
+            .get("options")
+            .and_then(|options| options.get("maxRows"))
+            .and_then(Json::as_u64)
+            .unwrap_or(DEFAULT_MAX_ROWS as u64)
+            .clamp(1, HARD_MAX_ROWS as u64) as usize;
+
+        let batch_seq = self.seq.fetch_add(1, Ordering::Relaxed) + 1;
+        let batch_id = format!("batch-{batch_seq}");
+        let total = tables.len();
+        let mut results: Vec<Json> = Vec::with_capacity(total);
+        let mut diff_ids: Vec<String> = Vec::new();
+        let mut totals = Counts::default();
+        let mut selected_total = 0usize;
+        let mut compared = 0usize;
+        let mut failed_tables = 0usize;
+
+        for (index, item) in tables.iter().enumerate() {
+            let source_ref = parse_table_ref(item.get("source"), "source")?;
+            let target_ref = parse_table_ref(item.get("target"), "target")?;
+            let fallback_source =
+                json!({ "namespace": source_ref.namespace, "table": source_ref.table });
+            let fallback_target =
+                json!({ "namespace": target_ref.namespace, "table": target_ref.table });
+            match self.compare_table(
+                &source_ref,
+                &target_ref,
+                item.get("pairs"),
+                item.get("keyPairs"),
+                rules,
+                max_rows,
+            ) {
+                Ok(result) => {
+                    let mut summary = result.summary_json();
+                    if let Some(object) = summary.as_object_mut() {
+                        object.insert("status".to_string(), json!("ok"));
+                        object
+                            .insert("sourceConnectionId".to_string(), json!(source_ref.connection_id));
+                        object
+                            .insert("targetConnectionId".to_string(), json!(target_ref.connection_id));
+                    }
+                    totals.insert += result.counts.insert;
+                    totals.update += result.counts.update;
+                    totals.delete += result.counts.delete;
+                    totals.same += result.counts.same;
+                    selected_total += result.selected_changes();
+                    let diff_id = result.id.clone();
+                    {
+                        let mut store =
+                            self.diffs.lock().map_err(|_| failed("Diff store is poisoned"))?;
+                        store.insert(diff_id.clone(), result);
+                    }
+                    diff_ids.push(diff_id);
+                    compared += 1;
+                    results.push(summary);
+                }
+                Err(error) => {
+                    failed_tables += 1;
+                    results.push(json!({
+                        "status": "error",
+                        "error": error.message,
+                        "sourceConnectionId": source_ref.connection_id,
+                        "targetConnectionId": target_ref.connection_id,
+                        "sourceTable": fallback_source,
+                        "targetTable": fallback_target,
+                    }));
+                }
+            }
+            let _ = emitter.event(
+                "datasync/progress",
+                json!({
+                    "kind": "compare",
+                    "batchId": batch_id,
+                    "done": index + 1,
+                    "total": total,
+                    "sourceTable": { "namespace": source_ref.namespace, "table": source_ref.table },
+                    "targetTable": { "namespace": target_ref.namespace, "table": target_ref.table },
+                }),
+            );
+        }
+
+        // Quarantine the batch only after all diffs were stored so evicted older
+        // batches can be cleaned up without racing with this one.
+        {
+            let mut batches = self.batches.lock().map_err(|_| failed("Batch store is poisoned"))?;
+            let evicted = batches.insert(batch_id.clone(), diff_ids);
+            drop(batches);
+            if !evicted.is_empty() {
+                if let Ok(mut store) = self.diffs.lock() {
+                    for id in evicted {
+                        store.remove(&id);
+                    }
+                }
+            }
+        }
+
+        Ok(json!({
+            "batchId": batch_id,
+            "results": results,
+            "summary": {
+                "tables": total,
+                "compared": compared,
+                "failed": failed_tables,
+                "counts": totals.to_json(),
+                "selectedCount": selected_total,
+                "elapsedMs": started.elapsed().as_millis() as u64,
+            },
+        }))
     }
 
     fn handle_page(&self, params: &Json) -> Result<Json, PluginError> {
@@ -798,6 +994,296 @@ impl Plugin {
         }))
     }
 
+    fn handle_preview_batch(&self, params: &Json) -> Result<Json, PluginError> {
+        let batch_id = required_str(params, "batchId")?;
+        let diff_ids = self.batch_diff_ids(&batch_id)?;
+        let max_statements = params
+            .get("maxStatements")
+            .and_then(Json::as_u64)
+            .unwrap_or(2000)
+            .clamp(1, 5000) as usize;
+        let mut remaining = max_statements;
+        let mut sections: Vec<Json> = Vec::new();
+        let mut combined = String::new();
+        let mut total_all = 0usize;
+        let mut returned_all = 0usize;
+        let mut dialects: HashSet<String> = HashSet::new();
+
+        for diff_id in &diff_ids {
+            let diff = self.require_diff(diff_id)?;
+            let guard = diff.lock().map_err(|_| failed("Diff result lock is poisoned"))?;
+            let selected = guard.selected_changes();
+            if selected == 0 {
+                continue;
+            }
+            let statements = if remaining > 0 {
+                sqlgen::selected_statements(&guard, Some(remaining))
+            } else {
+                Vec::new()
+            };
+            let sqls: Vec<String> = statements.iter().map(|statement| statement.sql.clone()).collect();
+            let returned = statements.len();
+            let sql = sqls.join("\n");
+            let src_label = guard
+                .target_dialect
+                .qualified(guard.source_namespace.as_deref(), &guard.source_table);
+            let tgt_label = guard
+                .target_dialect
+                .qualified(guard.target_namespace.as_deref(), &guard.target_table);
+            if returned > 0 {
+                if !combined.is_empty() {
+                    combined.push('\n');
+                }
+                combined.push_str(&format!(
+                    "-- {src_label} -> {tgt_label} ({selected} statement(s))\n"
+                ));
+                combined.push_str(&sql);
+            }
+            if remaining >= returned {
+                remaining -= returned;
+            } else {
+                remaining = 0;
+            }
+            total_all += selected;
+            returned_all += returned;
+            dialects.insert(guard.target_dialect.as_str().to_string());
+            sections.push(json!({
+                "diffId": guard.id,
+                "table": tgt_label,
+                "sourceTable": { "namespace": guard.source_namespace, "table": guard.source_table },
+                "targetTable": { "namespace": guard.target_namespace, "table": guard.target_table },
+                "dialect": guard.target_dialect.as_str(),
+                "statements": sqls,
+                "sql": sql,
+                "totalStatements": selected,
+                "returned": returned,
+                "truncated": selected > returned,
+                "selectedByAction": guard.selected_by_action(),
+            }));
+        }
+
+        let dialect = if dialects.len() == 1 {
+            Json::String(dialects.into_iter().next().unwrap_or_default())
+        } else if dialects.len() > 1 {
+            Json::String("mixed".to_string())
+        } else {
+            Json::Null
+        };
+        Ok(json!({
+            "batchId": batch_id,
+            "tables": sections,
+            "sql": combined,
+            "totalStatements": total_all,
+            "returned": returned_all,
+            "truncated": total_all > returned_all,
+            "dialect": dialect,
+        }))
+    }
+
+    fn handle_execute_batch(&self, params: &Json, emitter: &PluginEmitter) -> Result<Json, PluginError> {
+        let batch_id = required_str(params, "batchId")?;
+        let diff_ids = self.batch_diff_ids(&batch_id)?;
+        let continue_on_error = params
+            .get("continueOnError")
+            .and_then(Json::as_bool)
+            .unwrap_or(false);
+        let started = Instant::now();
+
+        let mut work: Vec<BatchWork> = Vec::new();
+        for diff_id in diff_ids {
+            let diff = self.require_diff(&diff_id)?;
+            let guard = diff.lock().map_err(|_| failed("Diff result lock is poisoned"))?;
+            let statements = sqlgen::selected_statements(&guard, None);
+            if statements.is_empty() {
+                continue;
+            }
+            work.push(BatchWork {
+                diff_id: guard.id.clone(),
+                target_connection_id: guard.target_connection_id.clone(),
+                source_table: json!({
+                    "namespace": guard.source_namespace,
+                    "table": guard.source_table,
+                }),
+                target_table: json!({
+                    "namespace": guard.target_namespace,
+                    "table": guard.target_table,
+                }),
+                statements,
+            });
+        }
+        let overall_total: usize = work.iter().map(|item| item.statements.len()).sum();
+        if overall_total == 0 {
+            return Ok(json!({
+                "success": true,
+                "total": 0,
+                "executed": 0,
+                "failed": 0,
+                "rolledBack": false,
+                "continueOnError": continue_on_error,
+                "elapsedMs": 0,
+                "tables": [],
+            }));
+        }
+
+        let mut reports: Vec<Json> = Vec::with_capacity(work.len());
+        let mut executed_total = 0usize;
+        let mut failed_total = 0usize;
+        let mut rolled_back_any = false;
+        let mut all_success = true;
+        let mut done_before = 0usize;
+
+        for item in &work {
+            let table_total = item.statements.len();
+            let table_started = Instant::now();
+            let source_label = item
+                .source_table
+                .get("table")
+                .and_then(Json::as_str)
+                .unwrap_or("");
+            let target_label = item
+                .target_table
+                .get("table")
+                .and_then(Json::as_str)
+                .unwrap_or("");
+            let session = match self.require_session(&item.target_connection_id) {
+                Ok(session) => session,
+                Err(error) => {
+                    all_success = false;
+                    rolled_back_any = true;
+                    failed_total += table_total;
+                    reports.push(json!({
+                        "diffId": item.diff_id,
+                        "sourceTable": item.source_table,
+                        "targetTable": item.target_table,
+                        "success": false,
+                        "total": table_total,
+                        "executed": 0,
+                        "failed": table_total,
+                        "rolledBack": true,
+                        "elapsedMs": table_started.elapsed().as_millis() as u64,
+                        "errors": [],
+                        "errorsTruncated": false,
+                        "error": error.message,
+                    }));
+                    done_before += table_total;
+                    continue;
+                }
+            };
+            let sqls: Vec<String> = item.statements.iter().map(|statement| statement.sql.clone()).collect();
+            let last_reported = StdCell::new(0usize);
+            let event_batch = batch_id.clone();
+            let event_diff = item.diff_id.clone();
+            let event_table = format!("{source_label} → {target_label}");
+            let overall_total_cap = overall_total;
+            let progress = |done: usize, total: usize| {
+                if done == total || done - last_reported.get() >= 25 {
+                    last_reported.set(done);
+                    let _ = emitter.event(
+                        "datasync/progress",
+                        json!({
+                            "kind": "execute",
+                            "batchId": event_batch,
+                            "diffId": event_diff,
+                            "table": event_table,
+                            "done": done,
+                            "total": total,
+                            "overallDone": done_before + done,
+                            "overallTotal": overall_total_cap,
+                        }),
+                    );
+                }
+            };
+            match session.execute_statements(&sqls, continue_on_error, &progress) {
+                Ok(outcome) => {
+                    let errors: Vec<Json> = outcome
+                        .errors
+                        .iter()
+                        .take(MAX_REPORTED_ERRORS)
+                        .map(|error| {
+                            let statement = &item.statements[error.index];
+                            let sql_preview: String = statement.sql.chars().take(2000).collect();
+                            json!({
+                                "index": error.index,
+                                "rowId": statement.row_id,
+                                "action": statement.action.as_str(),
+                                "key": statement.key_text,
+                                "message": error.message,
+                                "sql": sql_preview,
+                            })
+                        })
+                        .collect();
+                    if outcome.failed > 0 {
+                        all_success = false;
+                    }
+                    if outcome.rolled_back {
+                        rolled_back_any = true;
+                    }
+                    executed_total += outcome.executed;
+                    failed_total += outcome.failed;
+                    reports.push(json!({
+                        "diffId": item.diff_id,
+                        "sourceTable": item.source_table,
+                        "targetTable": item.target_table,
+                        "success": outcome.failed == 0,
+                        "total": table_total,
+                        "executed": outcome.executed,
+                        "failed": outcome.failed,
+                        "rolledBack": outcome.rolled_back,
+                        "elapsedMs": table_started.elapsed().as_millis() as u64,
+                        "errors": errors,
+                        "errorsTruncated": outcome.failed > MAX_REPORTED_ERRORS,
+                    }));
+                }
+                Err(error) => {
+                    all_success = false;
+                    rolled_back_any = true;
+                    failed_total += table_total;
+                    reports.push(json!({
+                        "diffId": item.diff_id,
+                        "sourceTable": item.source_table,
+                        "targetTable": item.target_table,
+                        "success": false,
+                        "total": table_total,
+                        "executed": 0,
+                        "failed": table_total,
+                        "rolledBack": true,
+                        "elapsedMs": table_started.elapsed().as_millis() as u64,
+                        "errors": [],
+                        "errorsTruncated": false,
+                        "error": error,
+                    }));
+                }
+            }
+            done_before += table_total;
+        }
+
+        Ok(json!({
+            "success": all_success,
+            "total": overall_total,
+            "executed": executed_total,
+            "failed": failed_total,
+            "rolledBack": rolled_back_any,
+            "continueOnError": continue_on_error,
+            "elapsedMs": started.elapsed().as_millis() as u64,
+            "tables": reports,
+        }))
+    }
+
+    fn handle_discard_batch(&self, params: &Json) -> Result<Json, PluginError> {
+        let batch_id = required_str(params, "batchId")?;
+        let removed = {
+            let mut batches = self.batches.lock().map_err(|_| failed("Batch store is poisoned"))?;
+            batches.remove(&batch_id)
+        };
+        if let Some(ids) = removed {
+            let mut store = self.diffs.lock().map_err(|_| failed("Diff store is poisoned"))?;
+            for id in ids {
+                store.remove(&id);
+            }
+        }
+        Ok(json!({ "discarded": true }))
+    }
+
     fn handle_discard(&self, params: &Json) -> Result<Json, PluginError> {
         let diff_id = required_str(params, "diffId")?;
         let mut store = self.diffs.lock().map_err(|_| failed("Diff store is poisoned"))?;
@@ -835,11 +1321,15 @@ impl PluginHandler for Plugin {
             "sync/tables" => self.handle_tables(&params),
             "sync/table_meta" => self.handle_table_meta(&params),
             "sync/compare" => self.handle_compare(&params),
+            "sync/compare_tables" => self.handle_compare_tables(&params, emitter),
             "sync/page" => self.handle_page(&params),
             "sync/select" => self.handle_select(&params),
             "sync/preview_sql" => self.handle_preview_sql(&params),
+            "sync/preview_batch" => self.handle_preview_batch(&params),
             "sync/execute" => self.handle_execute(&params, emitter),
+            "sync/execute_batch" => self.handle_execute_batch(&params, emitter),
             "sync/discard" => self.handle_discard(&params),
+            "sync/discard_batch" => self.handle_discard_batch(&params),
             _ => Err(PluginError::method_not_found(method)),
         }
     }

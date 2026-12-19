@@ -3,9 +3,9 @@
   "manifest_version": 1,
   "id": "com.dbxsync.datasync",
   "name": "DBX Data Sync",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "dbxsync",
-  "description": "Compare table data between two databases and synchronize the differences, like Navicat Data Synchronization.",
+  "description": "Compare and synchronize data across multiple tables between two databases at once, like Navicat Data Synchronization.",
   "icon": "assets/plugin.svg",
   "source": "https://github.com/li-dezhen/dbx-data-sync",
   "homepage": "https://github.com/li-dezhen/dbx-data-sync",
@@ -233,14 +233,14 @@
       "type": "workbench",
       "id": "com.dbxsync.datasync.workbench",
       "label": "Data Sync",
-      "description": "Compare table data between two connections and synchronize inserts, updates and deletes.",
+      "description": "Batch-sync multiple tables between two connections: pair tables, map columns and match keys, review diffs and execute inserts, updates and deletes.",
       "icon": "assets/plugin.svg"
     }
   ],
   "localizations": {
     "zh-CN": {
       "name": "DBX 数据同步",
-      "description": "对比两个数据库之间的表数据并同步差异，类似 Navicat 的数据同步功能。",
+      "description": "一次对比并同步两个数据库中的多张表数据，类似 Navicat 的数据同步功能。",
       "contributions": {
         "com.dbxsync.datasync.connection.mysql": {
           "label": "MySQL / MariaDB",
@@ -323,7 +323,7 @@
         },
         "com.dbxsync.datasync.workbench": {
           "label": "数据同步",
-          "description": "对比两个连接之间的表数据，并同步新增、修改与删除。"
+          "description": "批量同步两个连接之间的多张表：配对表、映射列与匹配键、查看差异并执行新增、修改与删除。"
         }
       }
     }
