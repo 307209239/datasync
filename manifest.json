@@ -3,7 +3,7 @@
   "manifest_version": 1,
   "id": "com.dbxsync.datasync",
   "name": "DBX Data Sync",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "publisher": "dbxsync",
   "description": "Navicat-style database toolkit: data sync, structure sync, SQL console, data transfer, data generation, masking, data dictionary, server monitor and object search across two connections.",
   "icon": "assets/plugin.svg",
@@ -31,10 +31,10 @@
     {
       "type": "connection-provider",
       "id": "com.dbxsync.datasync.connection.mysql",
-      "label": "MySQL / MariaDB",
+      "label": "MySQL / MariaDB (Data Sync)",
       "icon": "assets/mysql.svg",
       "database_type": "datasync-mysql",
-      "description": "MySQL or MariaDB connection used as a data sync source or target.",
+      "description": "MySQL or MariaDB connection provided by the Data Sync plugin (separate from DBX built-in connections). Create it under this type so the workbench can use it.",
       "fields": [
         {
           "key": "display_name",
@@ -115,10 +115,10 @@
     {
       "type": "connection-provider",
       "id": "com.dbxsync.datasync.connection.postgres",
-      "label": "PostgreSQL",
+      "label": "PostgreSQL (Data Sync)",
       "icon": "assets/postgres.svg",
       "database_type": "datasync-postgres",
-      "description": "PostgreSQL connection used as a data sync source or target.",
+      "description": "PostgreSQL connection provided by the Data Sync plugin (separate from DBX built-in connections). Create it under this type so the workbench can use it.",
       "fields": [
         {
           "key": "display_name",
@@ -199,10 +199,10 @@
     {
       "type": "connection-provider",
       "id": "com.dbxsync.datasync.connection.sqlite",
-      "label": "SQLite",
+      "label": "SQLite (Data Sync)",
       "icon": "assets/sqlite.svg",
       "database_type": "datasync-sqlite",
-      "description": "SQLite database file used as a data sync source or target.",
+      "description": "SQLite database file provided by the Data Sync plugin (separate from DBX built-in connections). Create it under this type so the workbench can use it.",
       "fields": [
         {
           "key": "display_name",
@@ -243,8 +243,8 @@
       "description": "Navicat 风格的数据库工具箱：数据同步、结构同步、SQL 控制台、数据传输、数据生成、数据脱敏、数据字典、服务器监控与对象查找。",
       "contributions": {
         "com.dbxsync.datasync.connection.mysql": {
-          "label": "MySQL / MariaDB",
-          "description": "用作数据同步源或目标的 MySQL / MariaDB 连接。",
+          "label": "MySQL / MariaDB（数据同步）",
+          "description": "由本插件提供的 MySQL / MariaDB 连接（与 DBX 内置连接分开）。请选择此类型新建连接，工作台才能使用。",
           "fields": {
             "display_name": {
               "label": "连接名称"
@@ -276,8 +276,8 @@
           }
         },
         "com.dbxsync.datasync.connection.postgres": {
-          "label": "PostgreSQL",
-          "description": "用作数据同步源或目标的 PostgreSQL 连接。",
+          "label": "PostgreSQL（数据同步）",
+          "description": "由本插件提供的 PostgreSQL 连接（与 DBX 内置连接分开）。请选择此类型新建连接，工作台才能使用。",
           "fields": {
             "display_name": {
               "label": "连接名称"
@@ -308,8 +308,8 @@
           }
         },
         "com.dbxsync.datasync.connection.sqlite": {
-          "label": "SQLite",
-          "description": "用作数据同步源或目标的 SQLite 数据库文件。",
+          "label": "SQLite（数据同步）",
+          "description": "由本插件提供的 SQLite 数据库文件（与 DBX 内置连接分开）。请选择此类型新建连接，工作台才能使用。",
           "fields": {
             "display_name": {
               "label": "连接名称"

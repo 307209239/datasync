@@ -160,10 +160,35 @@ function renderToolCards() {
 }
 
 // ---------------------------------------------------------------------------
+// connection onboarding guide
+// ---------------------------------------------------------------------------
+function connGuideHtml() {
+  return (
+    '<div class="conn-guide">' +
+    '<div class="conn-guide-head"><h3>' +
+    esc(t("connGuideTitle")) +
+    '</h3><button class="btn small" data-act="refresh">' +
+    icon("refresh") +
+    esc(t("connGuideRefresh")) +
+    "</button></div>" +
+    '<ol class="conn-guide-steps">' +
+    "<li>" + t("connGuideStep1") + "</li>" +
+    "<li>" + t("connGuideStep2") + "</li>" +
+    "<li>" + t("connGuideStep3") + "</li>" +
+    "<li>" + t("connGuideStep4") + "</li>" +
+    "</ol>" +
+    '<div class="conn-guide-note">' +
+    esc(t("connGuideNote")) +
+    "</div></div>"
+  );
+}
+
+// ---------------------------------------------------------------------------
 // tool shell & scope selectors
 // ---------------------------------------------------------------------------
 function renderToolShell(body) {
   const meta = TOOL_META[state.tool] || { title: "", desc: "", icon: "console" };
+  const guide = state.tool !== "history" && !state.connections.length ? connGuideHtml() : "";
   return (
     '<div class="page"><div class="page-inner tool-page">' +
     '<div class="tool-head">' +
@@ -178,6 +203,7 @@ function renderToolShell(body) {
     "</h1><p>" +
     esc(t(meta.desc)) +
     "</p></div></div></div>" +
+    guide +
     body +
     "</div></div>"
   );

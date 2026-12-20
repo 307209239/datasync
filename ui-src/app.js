@@ -1560,6 +1560,7 @@ function renderHome() {
     '">' +
     (ready ? esc(t("homeReady", { n: count })) : esc(t("homeNoConnTip"))) +
     "</div>" +
+    (ready || typeof connGuideHtml !== "function" ? "" : connGuideHtml()) +
     '<div class="tool-grid">' +
     '<div class="tool-card"><span class="tool-icon">' +
     icon("data") +
@@ -1739,6 +1740,7 @@ function renderStep1() {
     '<div class="step-hint">' +
     esc(t("step1Hint")) +
     "</div>" +
+    (state.connections.length || typeof connGuideHtml !== "function" ? "" : connGuideHtml()) +
     '<div class="scope-grid">' +
     renderSideCard("source") +
     '<div class="swap-wrap"><button class="swap-btn" data-act="swap" title="' +

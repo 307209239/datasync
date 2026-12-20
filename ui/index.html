@@ -2390,6 +2390,48 @@ label.check {
     flex-direction: column;
   }
 }
+
+/* connection onboarding guide */
+.conn-guide {
+  margin: 0 0 18px;
+  padding: 14px 18px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-soft);
+}
+.conn-guide-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.conn-guide-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+.conn-guide-steps {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.conn-guide-steps strong {
+  color: var(--primary);
+  font-weight: 650;
+}
+.conn-guide-note {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--muted);
+}
     </style>
   </head>
   <body>
@@ -2424,7 +2466,14 @@ const DICT = {
     structCardDesc: "对比源库与目标库的表结构（列、主键、索引），生成并执行 CREATE / ALTER / DROP 脚本。",
     structCardMeta: "表结构 · 列 / 主键 / 索引 · DDL 部署",
     structCardAction: "开始结构同步",
-    homeNoConnTip: "还没有已打开的数据库连接。请先在 DBX 中打开由本插件创建的 MySQL / MariaDB、PostgreSQL 或 SQLite 连接，然后点击右上角“刷新连接”。",
+    homeNoConnTip: "还没有已打开的插件连接。请按下方步骤在 DBX 中新建并打开「数据同步」插件连接，然后点击「刷新连接」。",
+    connGuideTitle: "在 DBX 中创建并打开「数据同步」插件连接",
+    connGuideStep1: "在 DBX 左侧连接栏点击「新建连接」（+）。",
+    connGuideStep2: "数据库类型选择带「数据同步」标识的 <strong>PostgreSQL（数据同步）</strong>、<strong>MySQL / MariaDB（数据同步）</strong> 或 <strong>SQLite（数据同步）</strong> —— 它们由本插件提供，不是 DBX 内置的同名类型。",
+    connGuideStep3: "填写与已有连接相同的地址、端口、用户名和密码并保存，然后在左侧点击 / 双击该连接将其打开（插件只能使用已打开的插件连接）。",
+    connGuideStep4: "连接打开后点击「刷新连接」，工作台即可选择它作为源或目标。",
+    connGuideNote: "为什么看不到 DBX 已有的连接：DBX 插件接口只允许插件读写自己创建类型的连接，内置 MySQL / PostgreSQL / SQLite 连接不向插件开放配置与写入，因此需要在上面的插件类型下再建一条相同参数的连接。",
+    connGuideRefresh: "刷新连接",
     homeReady: "已检测到 {n} 个可用连接，选择下方工具开始。",
 
     step1: "选择源与目标",
@@ -2687,7 +2736,14 @@ const DICT = {
     structCardDesc: "Compare table structures (columns, primary keys, indexes) between source and target, and deploy CREATE / ALTER / DROP scripts.",
     structCardMeta: "Table structure · columns / PK / indexes · DDL deployment",
     structCardAction: "Start structure sync",
-    homeNoConnTip: "No database connections are open yet. Open MySQL / MariaDB, PostgreSQL or SQLite connections created by this plugin in DBX, then click Refresh in the top-right corner.",
+    homeNoConnTip: "No plugin connections are open yet. Create and open a Data Sync plugin connection in DBX using the steps below, then click Refresh.",
+    connGuideTitle: "Create and open a Data Sync plugin connection in DBX",
+    connGuideStep1: "Click New Connection (+) in the DBX sidebar.",
+    connGuideStep2: "Pick a database type marked Data Sync: <strong>PostgreSQL (Data Sync)</strong>, <strong>MySQL / MariaDB (Data Sync)</strong> or <strong>SQLite (Data Sync)</strong>. These are provided by this plugin, not DBX built-in types.",
+    connGuideStep3: "Enter the same host, port, username and password as your existing connection, save it, then open the connection in the sidebar (the plugin can only use open plugin connections).",
+    connGuideStep4: "Once the connection is open, click Refresh Connections; the workbench can then use it as source or target.",
+    connGuideNote: "Why existing DBX connections are not listed: DBX only lets a plugin read and write connections of the types it declares. Built-in MySQL / PostgreSQL / SQLite connections do not expose their configuration or writes to plugins, so create a plugin-typed connection with the same settings above.",
+    connGuideRefresh: "Refresh connections",
     homeReady: "{n} connection(s) available. Choose a tool below.",
 
     step1: "Source & Target",
@@ -3531,10 +3587,35 @@ function renderToolCards() {
 }
 
 // ---------------------------------------------------------------------------
+// connection onboarding guide
+// ---------------------------------------------------------------------------
+function connGuideHtml() {
+  return (
+    '<div class="conn-guide">' +
+    '<div class="conn-guide-head"><h3>' +
+    esc(t("connGuideTitle")) +
+    '</h3><button class="btn small" data-act="refresh">' +
+    icon("refresh") +
+    esc(t("connGuideRefresh")) +
+    "</button></div>" +
+    '<ol class="conn-guide-steps">' +
+    "<li>" + t("connGuideStep1") + "</li>" +
+    "<li>" + t("connGuideStep2") + "</li>" +
+    "<li>" + t("connGuideStep3") + "</li>" +
+    "<li>" + t("connGuideStep4") + "</li>" +
+    "</ol>" +
+    '<div class="conn-guide-note">' +
+    esc(t("connGuideNote")) +
+    "</div></div>"
+  );
+}
+
+// ---------------------------------------------------------------------------
 // tool shell & scope selectors
 // ---------------------------------------------------------------------------
 function renderToolShell(body) {
   const meta = TOOL_META[state.tool] || { title: "", desc: "", icon: "console" };
+  const guide = state.tool !== "history" && !state.connections.length ? connGuideHtml() : "";
   return (
     '<div class="page"><div class="page-inner tool-page">' +
     '<div class="tool-head">' +
@@ -3549,6 +3630,7 @@ function renderToolShell(body) {
     "</h1><p>" +
     esc(t(meta.desc)) +
     "</p></div></div></div>" +
+    guide +
     body +
     "</div></div>"
   );
@@ -7087,6 +7169,7 @@ function renderHome() {
     '">' +
     (ready ? esc(t("homeReady", { n: count })) : esc(t("homeNoConnTip"))) +
     "</div>" +
+    (ready || typeof connGuideHtml !== "function" ? "" : connGuideHtml()) +
     '<div class="tool-grid">' +
     '<div class="tool-card"><span class="tool-icon">' +
     icon("data") +
@@ -7266,6 +7349,7 @@ function renderStep1() {
     '<div class="step-hint">' +
     esc(t("step1Hint")) +
     "</div>" +
+    (state.connections.length || typeof connGuideHtml !== "function" ? "" : connGuideHtml()) +
     '<div class="scope-grid">' +
     renderSideCard("source") +
     '<div class="swap-wrap"><button class="swap-btn" data-act="swap" title="' +

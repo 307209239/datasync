@@ -1,9 +1,9 @@
 # DBX 数据同步（DBX Data Sync）
 
-DBX 插件：在首页选择「数据同步」或「结构同步」，像 Navicat 一样分步完成两个数据库之间的同步——**数据同步**一次对比并同步多张表的数据（新增 / 更新 / 删除），**结构同步**对比表结构（列、主键、索引）并生成、预览、部署 `CREATE / ALTER / DROP` 脚本。0.0.1 起首页新增 **工具** 区，把 Navicat「工具」菜单里的常用功能做进工作台：SQL 控制台、数据传输、数据生成、数据脱敏、数据字典、服务器监控、在数据库或模式中查找与历史日志。
+DBX 插件：在首页选择「数据同步」或「结构同步」，像 Navicat 一样分步完成两个数据库之间的同步——**数据同步**一次对比并同步多张表的数据（新增 / 更新 / 删除），**结构同步**对比表结构（列、主键、索引）并生成、预览、部署 `CREATE / ALTER / DROP` 脚本。0.0.2 起首页新增 **工具** 区，把 Navicat「工具」菜单里的常用功能做进工作台：SQL 控制台、数据传输、数据生成、数据脱敏、数据字典、服务器监控、在数据库或模式中查找与历史日志。
 
 - 插件 ID：`com.dbxsync.datasync`
-- 当前版本：`0.0.1`
+- 当前版本：`0.0.2`
 - 支持平台：Windows x64 / macOS / Linux（Rust sidecar，按宿主平台构建）
 - 界面语言：简体中文 / English（跟随 DBX 语言设置切换）
 - 支持的数据库：MySQL / MariaDB、PostgreSQL、SQLite（数据同步支持两两跨库组合；结构同步按目标方言生成 DDL）
@@ -13,7 +13,7 @@ DBX 插件：在首页选择「数据同步」或「结构同步」，像 Navica
 ## 功能特性
 
 - **首页选择工具**：工作台打开后先进入首页，上方两张主卡片进入「数据同步」与「结构同步」，下方「工具」区提供 8 个 Navicat 风格的小工具；显示当前已打开的连接数与刷新按钮。
-- **工具（0.0.1 新增，对照 Navicat「工具」菜单）**
+- **工具（0.0.2 新增，对照 Navicat「工具」菜单）**
   - **SQL 控制台（命令列界面）**：选择任一连接后直接执行任意 SQL（`Ctrl + Enter`），显示查询结果表格（最多 500 行）、影响行数与耗时；出错时展示数据库原始错误；保留最近执行记录，点击即可回填编辑器。
   - **数据传输**：与数据同步的按行差异比对不同，它直接把源表行复制到目标库——选择源 / 目标连接与库、勾选多张表、选择「追加」或「替换（先删除原有行）」；比较阶段生成传输计划（自动建表 + 索引 DDL、列交集与跳过列、源行数、目标多余列警告、视图与不存在的表标记为失败）；执行阶段逐表建表、按目标列类型转换字面量并每 200 行批量 `INSERT`，已有表只写共同列、保留目标额外列原值；批次可重复执行（已完成的表跳过），离开工具或重新比较会释放批次。
   - **数据生成**：为勾选的普通表批量生成测试数据——自增列跳过、单列整数主键从当前最大值继续递增；按列类型生成整数 / 小数 / 浮点 / 布尔 / 日期 / 文本（`{前缀}{列名}_{行号}`）/ 二进制；支持全局行数「应用到全部」、逐表行数与文本前缀，每表 1~5000 行；逐表报告写入行数与错误。
@@ -69,7 +69,7 @@ DBX 插件：在首页选择「数据同步」或「结构同步」，像 Navica
 | --- |
 | ![English home](docs/screenshots/home-english.png) |
 
-### 工具（0.0.1）
+### 工具（0.0.2）
 
 | SQL 控制台 | 数据传输计划 |
 | --- | --- |
@@ -89,19 +89,21 @@ DBX 插件：在首页选择「数据同步」或「结构同步」，像 Navica
 
 ## 安装
 
-打包产物位于 `dist/com.dbxsync.datasync-0.0.1-windows-x64.dbxp`（未签名开发包，另附 `.artifact.json`）。
+打包产物位于 `dist/com.dbxsync.datasync-0.0.2-windows-x64.dbxp`（未签名开发包，另附 `.artifact.json`）。
 
 1. 打开 DBX → **插件中心**，开启「允许安装未签名开发包」。
 2. 选择「安装本地插件」，选中 `.dbxp` 文件。
-3. 安装后，插件提供三种连接类型：`MySQL / MariaDB`、`PostgreSQL`、`SQLite`，以及一个名为「数据同步 / Data Sync」的工作台。
+3. 安装后，插件提供三种连接类型：`MySQL / MariaDB (Data Sync)`、`PostgreSQL (Data Sync)`、`SQLite (Data Sync)`（中文界面显示为「…（数据同步）」），以及一个名为「数据同步 / Data Sync」的工作台。
 
 ### 准备连接
 
 插件自带连接类型（`datasync-mysql`、`datasync-postgres`、`datasync-sqlite`），与 DBX 内置连接分开管理：
 
-1. 在 DBX 的「连接」页新建连接，类型选择插件提供的 MySQL / PostgreSQL / SQLite，填写地址与账号（SQLite 填写数据库文件的绝对路径，文件需已存在）。
+1. 在 DBX 的「连接」页新建连接，类型选择带「数据同步」标识的 `PostgreSQL (Data Sync)` / `MySQL / MariaDB (Data Sync)` / `SQLite (Data Sync)`，填写地址与账号（SQLite 填写数据库文件的绝对路径，文件需已存在）。
 2. **源库和目标库都需要在 DBX 中分别打开一次**（点击左侧连接），插件 sidecar 通过宿主的 `connection/connect` 建立会话；未打开的连接不会出现在工作台的下拉列表中。
 3. 打开插件工作台，首页会显示「已打开 N 个连接」，选择「数据同步」或「结构同步」进入向导。
+
+> **为什么看不到 DBX 已有的连接？** DBX 的插件接口只允许插件读写自己声明的连接类型（[插件连接生命周期](https://github.com/t8y2/dbx/blob/main/docs/content/docs/plugin-development.cn.mdx)）；内置 MySQL / PostgreSQL / SQLite 连接对插件只暴露脱敏摘要与只读查询，不开放连接配置与写入。因此已有内置连接需要在插件类型下再建一条相同参数的连接（工作台首页与连接为空时已内置分步引导与「刷新连接」按钮）。
 
 > 插件只使用「已通过 DBX 打开」的连接会话来执行元数据读取、比对与部署；断开连接后，对应连接会从工作台自动移除，已选配对与结果会被重置或提示重试。
 
@@ -233,7 +235,7 @@ Sidecar 通过 stdio JSON Lines 与宿主通信，插件对外方法如下（均
 
 ```
 dbx-data-sync/
-├─ manifest.json          # 插件清单：连接类型、工作台贡献、权限与双语本地化（0.0.1）
+├─ manifest.json          # 插件清单：连接类型、工作台贡献、权限与双语本地化（0.0.2）
 ├─ dbx-plugin.toml        # 打包配置：Rust 后端目录 / 二进制名、打包包含 assets 与 ui
 ├─ .dbx-store.json        # 插件商店展示文案与更新日志
 ├─ assets/                # 插件与数据库图标（SVG）
@@ -275,7 +277,7 @@ node scripts/build-ui.mjs   # 将 ui-src/{i18n.js,tools.js,style.css,app.js} 拼
 dbx-plugin dev --path . --port 5190
 ```
 
-CLI 会自动构建 Rust 后端并加载 `ui/index.html`。打开 `http://127.0.0.1:5190`，在左侧保存并打开两个连接后即可在首页选择工具调试。开发凭据以明文保存在 `.dbx-dev/`，该目录已在 `.gitignore` 中排除。
+CLI 会自动构建 Rust 后端并加载 `ui/index.html`。打开 `http://127.0.0.2:5190`，在左侧保存并打开两个连接后即可在首页选择工具调试。开发凭据以明文保存在 `.dbx-dev/`，该目录已在 `.gitignore` 中排除。
 
 > 如果 `dbx-plugin dev` 在 Windows 上遇到 `Failed to clean up ... (os error 5)`（杀毒软件 / 同步盘占用构建目录），可把 Cargo 的 target 目录指到系统盘临时目录，例如：
 > `CARGO_TARGET_DIR=C:/Temp/dbx-target dbx-plugin dev --path . --port 5190 --data-dir C:/Temp/dbx-dev-data`
@@ -293,7 +295,7 @@ cargo test --config 'patch.crates-io.dbx-plugin-sdk.path="../sdk/dbx-plugin-sdk"
 
 ### 端到端测试（SQLite）
 
-E2E 脚本会创建两个临时 SQLite 数据库，启动 Sidecar 走完 JSON-RPC 全流程：握手、连接测试 / 连接 / 断开、命名空间与表元数据、单表与多表数据比对、分页与筛选、勾选、SQL 预览与截断、事务执行与回滚、继续执行（SAVEPOINT）、比较规则、过滤下推、批量比对与批量执行、批次丢弃与过期；以及结构同步能力——`sync/connection_info`、`structure/compare` 对表 / 列 / 主键 / 索引差异的计数与变更明细（含视图报错、仅源 / 仅目标表、空表与非空表）、`structure/select`、`structure/preview` 的分段与合并 SQL、`structure/execute` 的逐表部署与失败隔离（`struct_bad` 加 `NOT NULL` 列失败回滚、`struct_rebuild` 重建保留数据、幂等跳过已执行表）、参数校验与 `structure/discard` 过期；0.0.1 起还覆盖工具 RPC：`query/execute`、`transfer/compare` / `execute` / `discard`（含新建表、追加 / 替换、缺少同名列与重复执行）、`generate/run`、`mask/run`（固定值 / 邮箱等规则与无主键报错）、`dictionary/data`、`monitor/stats` 与 `search/objects`。
+E2E 脚本会创建两个临时 SQLite 数据库，启动 Sidecar 走完 JSON-RPC 全流程：握手、连接测试 / 连接 / 断开、命名空间与表元数据、单表与多表数据比对、分页与筛选、勾选、SQL 预览与截断、事务执行与回滚、继续执行（SAVEPOINT）、比较规则、过滤下推、批量比对与批量执行、批次丢弃与过期；以及结构同步能力——`sync/connection_info`、`structure/compare` 对表 / 列 / 主键 / 索引差异的计数与变更明细（含视图报错、仅源 / 仅目标表、空表与非空表）、`structure/select`、`structure/preview` 的分段与合并 SQL、`structure/execute` 的逐表部署与失败隔离（`struct_bad` 加 `NOT NULL` 列失败回滚、`struct_rebuild` 重建保留数据、幂等跳过已执行表）、参数校验与 `structure/discard` 过期；0.0.2 起还覆盖工具 RPC：`query/execute`、`transfer/compare` / `execute` / `discard`（含新建表、追加 / 替换、缺少同名列与重复执行）、`generate/run`、`mask/run`（固定值 / 邮箱等规则与无主键报错）、`dictionary/data`、`monitor/stats` 与 `search/objects`。
 
 ```bash
 # 方式一：构建后端后直接运行（设置 CARGO_TARGET_DIR 时脚本会自动查找 debug / release 产物）
