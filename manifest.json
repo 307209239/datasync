@@ -3,7 +3,7 @@
   "manifest_version": 1,
   "id": "com.dbxsync.datasync",
   "name": "DBX Data Sync",
-  "version": "0.4.0",
+  "version": "0.0.1",
   "publisher": "dbxsync",
   "description": "Navicat-style database toolkit: data sync, structure sync, SQL console, data transfer, data generation, masking, data dictionary, server monitor and object search across two connections.",
   "icon": "assets/plugin.svg",

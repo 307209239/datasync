@@ -225,7 +225,7 @@ try {
     host: { protocolVersions: [1], hostApiVersion: "1.0" },
   });
   assert.equal(init.protocolVersion, 1);
-  assert.deepEqual(init.plugin, { id: "com.dbxsync.datasync", version: "0.4.0" });
+  assert.deepEqual(init.plugin, { id: "com.dbxsync.datasync", version: "0.0.1" });
   assert.ok(init.capabilities.includes("connections"));
   pass("plugin/initialize handshake");
 
