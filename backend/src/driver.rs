@@ -1094,6 +1094,124 @@ impl Session {
             }
         }
     }
+
+    /// Run an arbitrary SQL statement/query (used by the SQL console, data
+    /// generation, masking and monitoring tools). Rows are capped at `max_rows`.
+    pub fn run_query(&self, sql: &str, max_rows: usize) -> Result<QueryResult, String> {
+        let limit = max_rows.clamp(1, 10_000);
+        match &self.backend {
+            Backend::MySql(pool) => {
+                let mut conn = pool.get_conn().map_err(mysql_err)?;
+                let mut result = conn.query_iter(sql).map_err(mysql_err)?;
+                let columns: Vec<String> = result.columns().as_ref().iter().map(|c| c.name_str().to_string()).collect();
+                let mut rows: Vec<Vec<Cell>> = Vec::new();
+                if !columns.is_empty() {
+                    for row in result.by_ref() {
+                        if rows.len() >= limit {
+                            break;
+                        }
+                        let mut row = row.map_err(mysql_err)?;
+                        let mut cells = Vec::with_capacity(columns.len());
+                        for index in 0..columns.len() {
+                            let value: mysql::Value = row.take(index).unwrap_or(mysql::Value::NULL);
+                            cells.push(mysql_value_to_cell(&value));
+                        }
+                        rows.push(cells);
+                    }
+                }
+                let affected = if columns.is_empty() { result.affected_rows() } else { rows.len() as u64 };
+                Ok(QueryResult { columns, rows, affected })
+            }
+            Backend::Postgres(client) => {
+                let mut guard = client.lock().map_err(|_| "PostgreSQL connection lock poisoned".to_string())?;
+                let messages = guard.simple_query(sql).map_err(pg_err)?;
+                let mut columns: Vec<String> = Vec::new();
+                let mut rows: Vec<Vec<Cell>> = Vec::new();
+                let mut affected = 0u64;
+                for message in messages {
+                    match message {
+                        postgres::SimpleQueryMessage::Row(row) => {
+                            if columns.is_empty() {
+                                columns = row.columns().iter().map(|column| column.name().to_string()).collect();
+                            }
+                            if rows.len() < limit {
+                                let cells = (0..columns.len())
+                                    .map(|index| match row.get(index) {
+                                        Some(text) => Cell::Text(text.to_string()),
+                                        None => Cell::Null,
+                                    })
+                                    .collect();
+                                rows.push(cells);
+                            }
+                        }
+                        postgres::SimpleQueryMessage::CommandComplete(count) => {
+                            affected = affected.saturating_add(count);
+                        }
+                        _ => {}
+                    }
+                }
+                let affected = if columns.is_empty() { affected } else { rows.len() as u64 };
+                Ok(QueryResult { columns, rows, affected })
+            }
+            Backend::Sqlite(conn) => {
+                let guard = conn.lock().map_err(|_| "SQLite connection lock poisoned".to_string())?;
+                let mut stmt = guard.prepare(sql).map_err(sqlite_err)?;
+                let column_count = stmt.column_count();
+                if column_count > 0 {
+                    let columns: Vec<String> = stmt.column_names().into_iter().map(|name| name.to_string()).collect();
+                    let mut rows: Vec<Vec<Cell>> = Vec::new();
+                    let mut cursor = stmt.query([]).map_err(sqlite_err)?;
+                    while rows.len() < limit {
+                        let Some(row) = cursor.next().map_err(sqlite_err)? else { break };
+                        let mut cells = Vec::with_capacity(column_count);
+                        for index in 0..column_count {
+                            let value = row.get_ref(index).map_err(sqlite_err)?;
+                            cells.push(match value {
+                                rusqlite::types::ValueRef::Null => Cell::Null,
+                                rusqlite::types::ValueRef::Integer(number) => Cell::Int(number),
+                                rusqlite::types::ValueRef::Real(number) => Cell::Float(number),
+                                rusqlite::types::ValueRef::Text(bytes) => {
+                                    Cell::Text(String::from_utf8_lossy(bytes).into_owned())
+                                }
+                                rusqlite::types::ValueRef::Blob(bytes) => Cell::Bytes(bytes.to_vec()),
+                            });
+                        }
+                        rows.push(cells);
+                    }
+                    Ok(QueryResult { columns, rows, affected: 0 })
+                } else {
+                    drop(stmt);
+                    let affected = guard.execute(sql, []).map_err(sqlite_err)? as u64;
+                    Ok(QueryResult { columns: Vec::new(), rows: Vec::new(), affected })
+                }
+            }
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct QueryResult {
+    pub columns: Vec<String>,
+    pub rows: Vec<Vec<Cell>>,
+    pub affected: u64,
+}
+
+fn mysql_value_to_cell(value: &mysql::Value) -> Cell {
+    use mysql::Value as V;
+    match value {
+        V::NULL => Cell::Null,
+        V::Int(number) => Cell::Int(*number),
+        V::UInt(number) => Cell::UInt(*number),
+        V::Float(number) => Cell::Float(*number as f64),
+        V::Double(number) => Cell::Float(*number),
+        V::Date(year, month, day, hour, minute, second, micros) => {
+            Cell::Date(format_mysql_datetime(*year, *month, *day, *hour, *minute, *second, *micros))
+        }
+        V::Time(negative, days, hours, minutes, seconds, micros) => {
+            Cell::Date(format_mysql_time(*negative, *days, *hours, *minutes, *seconds, *micros))
+        }
+        V::Bytes(bytes) => Cell::Text(String::from_utf8_lossy(bytes).into_owned()),
+    }
 }
 
 fn is_mysql_system_schema(name: &str) -> bool {

@@ -1823,6 +1823,573 @@ label.check {
     display: none;
   }
 }
+
+/* ---------- tools workbench (Navicat-style Tools menu) ---------- */
+.tool-section {
+  max-width: 960px;
+  margin: 30px auto 0;
+}
+.tool-section-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.tool-section-head h2 {
+  margin: 0;
+  font-size: 15px;
+}
+.tool-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.tool-mini {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  text-align: left;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--fg);
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+  font: inherit;
+}
+.tool-mini:hover {
+  border-color: color-mix(in srgb, var(--primary) 55%, transparent);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.1);
+  transform: translateY(-1px);
+}
+.tool-mini-icon {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  color: var(--primary);
+}
+.tool-mini-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.tool-mini-title {
+  font-weight: 700;
+  font-size: 13px;
+}
+.tool-mini-desc {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.tool-page {
+  max-width: 1100px;
+}
+.tool-head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.tool-title {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.tool-title-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  color: var(--primary);
+  flex: none;
+}
+.tool-title h1 {
+  margin: 0;
+  font-size: 20px;
+  letter-spacing: -0.01em;
+}
+.tool-title p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  max-width: 780px;
+  line-height: 1.55;
+}
+.tool-scope {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  align-items: stretch;
+}
+.tool-scope-item {
+  flex: 1 1 280px;
+  min-width: 240px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+}
+.tool-scope-label {
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--muted);
+}
+.tool-scope-controls {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tool-scope-controls select,
+.tool-scope-controls input {
+  flex: 1 1 140px;
+  min-width: 100px;
+}
+.tool-scope-info {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tool-options-inline {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+.tool-panel {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 14px;
+  padding: 14px 16px;
+}
+.tool-panel.panel-ok {
+  border-color: color-mix(in srgb, var(--ok) 40%, transparent);
+}
+.tool-panel.panel-warn {
+  border-color: color-mix(in srgb, var(--warn) 45%, transparent);
+}
+.tool-panel.panel-err {
+  border-color: color-mix(in srgb, var(--error) 45%, transparent);
+}
+.tool-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  font-weight: 600;
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+.tool-panel-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 400;
+  flex-wrap: wrap;
+}
+.tool-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.toolbar-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--border);
+  margin: 0 2px;
+}
+.tool-field-label {
+  font-size: 12px;
+  color: var(--muted);
+}
+.tool-hint {
+  margin: -2px 0 10px;
+}
+.tool-empty-line {
+  padding: 8px 0;
+}
+.tool-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 4px 0 18px;
+}
+.tool-error {
+  margin-bottom: 12px;
+}
+.sql-editor {
+  width: 100%;
+  min-height: 150px;
+  resize: vertical;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg-soft);
+  color: var(--fg);
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 1.6;
+  outline: none;
+  margin-bottom: 10px;
+  display: block;
+}
+.sql-editor:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 22%, transparent);
+}
+.tool-recent {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tool-recent-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 6px 8px;
+  cursor: pointer;
+  color: var(--fg);
+  font: inherit;
+  min-width: 0;
+}
+.tool-recent-item:hover {
+  background: var(--hover-bg);
+  border-color: var(--border);
+}
+.tool-recent-item code {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--bg-mute);
+  color: var(--muted);
+}
+.badge-ok {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+.badge-err {
+  background: var(--c-delete-bg);
+  color: var(--c-delete);
+}
+.badge-warn {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+.badge-view {
+  background: var(--bg-mute);
+  color: var(--muted);
+}
+.badge-pk {
+  background: var(--c-key-bg);
+  color: var(--c-key);
+}
+.badge-soft {
+  background: var(--bg-soft);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  font-weight: 500;
+}
+.table-wrap {
+  overflow: auto;
+}
+.tool-table-wrap {
+  max-height: 460px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.data-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 12.5px;
+}
+.data-table th,
+.data-table td {
+  text-align: left;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+  white-space: nowrap;
+}
+.data-table th {
+  position: sticky;
+  top: 0;
+  background: var(--grid-head);
+  font-weight: 600;
+  z-index: 1;
+}
+.data-table tbody tr:nth-child(even) {
+  background: var(--grid-stripe);
+}
+.data-table tbody tr:last-child td {
+  border-bottom: none;
+}
+.data-table .mono {
+  font-size: 11.5px;
+}
+.tool-table-wrap .data-table td:last-child {
+  white-space: normal;
+  min-width: 160px;
+}
+.data-table .num-col {
+  text-align: right;
+  width: 1%;
+  white-space: nowrap;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.data-table .num-cell {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.tool-table-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 320px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-bottom: 10px;
+}
+.tool-table-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+.tool-table-row:last-child {
+  border-bottom: none;
+}
+.tool-table-row:hover {
+  background: var(--hover-bg);
+}
+.tool-table-row.checked {
+  background: var(--sel-bg);
+}
+.tool-table-row.disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+.tool-table-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tool-rows-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.tool-rows-field input,
+.tool-toolbar .input-num {
+  width: 78px;
+}
+.tool-toolbar .input-prefix {
+  width: 140px;
+}
+.input-fixed {
+  width: 150px;
+  margin-left: 6px;
+}
+.input-filter {
+  width: 170px;
+  height: 28px;
+}
+.input-search {
+  flex: 1 1 260px;
+}
+.tool-panel-actions input[type="text"] {
+  height: 28px;
+}
+.tool-chips {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.tool-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  font-size: 12px;
+}
+.tool-chip-label {
+  color: var(--muted);
+}
+.tool-chip-value {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.tool-result-meta {
+  margin-bottom: 8px;
+}
+.note-line {
+  font-size: 12px;
+  line-height: 1.5;
+}
+.note-line.warn {
+  color: var(--warn);
+}
+.note-line.err {
+  color: var(--c-delete);
+}
+.ddl-details {
+  margin-top: 6px;
+}
+.ddl-details summary {
+  cursor: pointer;
+  color: var(--primary);
+  font-size: 12px;
+}
+.sql-block {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.55;
+  overflow: auto;
+  max-height: 220px;
+  white-space: pre;
+}
+.mask-table td {
+  vertical-align: middle;
+}
+.mask-table select {
+  min-width: 200px;
+}
+.dict-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.dict-name {
+  font-weight: 700;
+  font-size: 13.5px;
+}
+.dict-indexes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  font-size: 12px;
+}
+.dict-indexes-label {
+  color: var(--muted);
+}
+.dict-index {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+}
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+}
+.metric-card {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.metric-label {
+  font-size: 12px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.metric-value {
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tool-empty {
+  padding: 16px 0;
+  text-align: center;
+}
+.hist-sql {
+  white-space: pre-wrap;
+  word-break: break-word;
+  display: block;
+}
+.hist-detail {
+  color: var(--muted);
+}
+@media (max-width: 860px) {
+  .tool-mini-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tool-scope {
+    flex-direction: column;
+  }
+}
     </style>
   </head>
   <body>
@@ -2359,6 +2926,2605 @@ const DICT = {
   }
 };
 
+// ---------------------------------------------------------------------------
+// Tools workbench (Navicat-style Tools menu)
+// ---------------------------------------------------------------------------
+Object.assign(DICT.zh, {
+  toolSectionTitle: "工具",
+  toolSectionHint: "Navicat 风格的数据工具：SQL 控制台、数据传输、数据生成、数据脱敏、数据字典、服务器监控、对象查找与历史日志。",
+  toolConsoleTitle: "SQL 控制台",
+  toolConsoleDesc: "执行任意 SQL，查看查询结果、影响行数与耗时。",
+  toolTransferTitle: "数据传输",
+  toolTransferDesc: "把多张表的数据直接复制到另一个数据库，支持追加或替换，自动建表并转换类型。",
+  toolGenerateTitle: "数据生成",
+  toolGenerateDesc: "按列类型为表批量生成测试数据（数字、文本、日期、布尔等）。",
+  toolMaskTitle: "数据脱敏",
+  toolMaskDesc: "按列设置置空、固定值、部分掩码、随机值或邮箱掩码，通过主键更新现有数据。",
+  toolDictionaryTitle: "数据字典",
+  toolDictionaryDesc: "浏览库中所有表的列、类型、主键、索引与行数，并复制为 Markdown。",
+  toolMonitorTitle: "服务器监控",
+  toolMonitorDesc: "查看连接数、查询数、慢查询、数据库大小等服务器指标，可自动刷新。",
+  toolSearchTitle: "在数据库或模式中查找",
+  toolSearchDesc: "按名称搜索表、视图与字段，快速定位对象。",
+  toolHistoryTitle: "历史日志",
+  toolHistoryDesc: "查看本次会话中执行过的 SQL 与批量操作记录。",
+
+  toolSourceLabel: "源数据库",
+  toolTargetLabel: "目标数据库",
+  toolScopeConn: "连接",
+  toolScopeNamespace: "数据库 / 模式",
+  toolServerVersion: "服务器版本",
+  toolPickConnFirst: "请先选择连接",
+  toolNoNamespaces: "没有可用的数据库 / 模式",
+  toolNoTables: "当前数据库 / 模式中没有表。",
+  toolSelectTables: "请至少选择一张表。",
+  toolNeedConn: "请先选择连接。",
+  toolAll: "全选",
+  toolNone: "全不选",
+  toolSelectedCount: "已选择 {n} 张表",
+  nsDatabase: "数据库",
+  nsSchema: "模式",
+
+  consoleEditor: "SQL 编辑器",
+  consoleShortcut: "Ctrl + Enter 执行",
+  consolePlaceholder: "输入 SQL，例如 SELECT * FROM users LIMIT 20",
+  consoleRun: "执行",
+  consoleClear: "清空",
+  consoleEmpty: "请输入要执行的 SQL。",
+  consoleResultTitle: "查询结果",
+  consoleResultMeta: "返回 {rows} 行 · 耗时 {ms} ms",
+  consoleAffected: "语句已执行，影响 {n} 行。",
+  consoleRows: "返回 {n} 行",
+  consoleRecent: "最近执行",
+  consoleNoRecent: "还没有执行记录。",
+
+  xferTables: "选择要传输的表",
+  xferMode: "写入方式",
+  xferAppend: "追加到目标表",
+  xferReplace: "替换目标表数据（先删除原有行）",
+  xferCompare: "比较并生成计划",
+  xferRecompare: "重新比较",
+  xferExecute: "执行传输",
+  xferBusyCompare: "正在比较并生成传输计划…",
+  xferBusyExecute: "正在传输数据…",
+  xferNeedSides: "请选择源与目标的连接和数据库 / 模式。",
+  xferPlanTitle: "传输计划",
+  xferResultTitle: "传输结果",
+  xferSummaryTables: "表",
+  xferSummaryCompared: "可传输",
+  xferSummaryFailed: "失败",
+  xferSummaryCreate: "将创建",
+  xferSummaryRows: "源行数",
+  xferSummaryElapsed: "耗时",
+  xferColTable: "表",
+  xferColAction: "动作",
+  xferColColumns: "列",
+  xferColRows: "行数",
+  xferColStatus: "状态",
+  xferColNotes: "说明",
+  xferActionCreate: "创建并复制",
+  xferActionAppend: "追加",
+  xferActionReplace: "替换",
+  xferStatusOk: "可传输",
+  xferStatusError: "失败",
+  xferDoneOk: "已完成",
+  xferDonePartial: "部分失败",
+  xferDdl: "建表语句",
+  xferCols: "{n} 列",
+  xferResultMeta: "共 {total} 张表 · 成功 {executed} · 失败 {failed} · 复制 {rows} 行 · {ms} ms",
+  xferSides: "源 / 目标",
+
+  genTables: "选择要生成数据的表",
+  genRows: "行数",
+  genRowsAll: "应用到全部",
+  genPrefix: "文本前缀",
+  genRun: "生成数据",
+  genBusy: "正在生成测试数据…",
+  genHint: "自增列会被跳过；单列整数主键会从当前最大值继续递增。每张表最多 5000 行。",
+  genResultTitle: "生成结果",
+  genResultMeta: "共 {total} 张表 · 成功 {succeeded} · 失败 {failed} · 写入 {inserted} 行 · {ms} ms",
+  genColTable: "表",
+  genColRequested: "请求行数",
+  genColInserted: "写入行数",
+  genColStatus: "状态",
+  genColNotes: "说明",
+  genOk: "成功",
+  genFailed: "失败",
+  genNoTables: "请至少勾选一张表。",
+
+  maskTable: "选择表",
+  maskHint: "只有带主键的普通表可以脱敏；系统会按主键逐行 UPDATE，最多处理 20 万行。",
+  maskNoPk: "该表没有主键，无法脱敏。",
+  maskSelectTable: "请选择要脱敏的表。",
+  maskColColumn: "列",
+  maskColType: "类型",
+  maskColRule: "脱敏规则",
+  maskRuleNone: "不脱敏（保留原值）",
+  maskRuleNull: "置空 (NULL)",
+  maskRuleFixed: "固定值",
+  maskRuleMask: "部分掩码 (a***z)",
+  maskRuleRandom: "随机值",
+  maskRuleEmail: "邮箱掩码 (a***@domain)",
+  maskFixedPlaceholder: "输入固定值",
+  maskRun: "执行脱敏",
+  maskBusy: "正在脱敏数据…",
+  maskBusyDetail: "表：{table}（按主键逐行更新）",
+  maskNoRules: "请至少为一个列选择脱敏规则。",
+  maskResultTitle: "脱敏结果",
+  maskResultMeta: "处理 {rows} 行 · 更新 {updated} 行 · {ms} ms",
+  maskPkBadge: "主键",
+  maskHistory: "数据脱敏 {table}（{cols}）",
+
+  dictBusy: "正在生成数据字典…",
+  dictRefresh: "刷新",
+  dictCopy: "复制 Markdown",
+  dictCopied: "数据字典已复制为 Markdown。",
+  dictFilter: "按表名过滤…",
+  dictTableCount: "共 {n} 张表",
+  dictRows: "约 {n} 行",
+  dictRowsUnknown: "行数未知",
+  dictColumns: "列",
+  dictIndexes: "索引",
+  dictNoIndexes: "无索引",
+  dictNoPk: "无主键",
+  dictEmpty: "没有匹配的表。",
+  dictNoData: "当前范围没有表。",
+  dictColOrder: "#",
+  dictColName: "列名",
+  dictColType: "类型",
+  dictColNull: "可空",
+  dictColDefault: "默认值",
+  dictColAuto: "自增",
+  dictColPk: "主键",
+  dictYes: "是",
+  dictNo: "否",
+  dictPkLabel: "主键",
+  dictMdTitle: "数据字典",
+  dictMdGenerated: "生成时间",
+  dictMdScope: "范围",
+  dictMdRows: "行数",
+  dictMdColumns: "列",
+  dictMdIndexes: "索引",
+  dictMdColColumn: "列名",
+  dictMdColType: "类型",
+  dictMdColNull: "可空",
+  dictMdColDefault: "默认值",
+  dictMdColAuto: "自增",
+  dictMdColPk: "主键",
+
+  monBusy: "正在读取服务器指标…",
+  monRefresh: "刷新",
+  monAuto: "每 5 秒自动刷新",
+  monUpdated: "更新于 {time}",
+  monMetrics: "服务器指标",
+  monEmpty: "选择一个连接查看服务器指标。",
+  monMetric_Uptime: "运行时间（秒）",
+  monMetric_uptime: "运行时间（秒）",
+  monMetric_Threads_connected: "当前连接数",
+  monMetric_Questions: "查询总数",
+  monMetric_Slow_queries: "慢查询数",
+  monMetric_Bytes_received: "接收字节",
+  monMetric_Bytes_sent: "发送字节",
+  monMetric_db_size: "数据库大小",
+  monMetric_table_count: "表数量",
+  monMetric_connections: "连接总数",
+  monMetric_active: "活动连接",
+  monMetric_cache_hit: "缓存命中率（%）",
+  monMetric_page_count: "页面数",
+  monMetric_page_size: "页面大小（字节）",
+  monMetric_free_pages: "空闲页面数",
+
+  searchKeywordPlaceholder: "输入表、视图或字段名称关键字…",
+  searchScopeTables: "表",
+  searchScopeViews: "视图",
+  searchScopeColumns: "字段",
+  searchRun: "查找",
+  searchEmptyKeyword: "请输入查找关键字。",
+  searchNoScopes: "请至少勾选一种对象类型。",
+  searchBusy: "正在查找对象…",
+  searchSummary: "关键字“{keyword}”共找到 {total} 个对象",
+  searchNoResults: "没有找到匹配的对象。",
+  searchColKind: "类型",
+  searchColName: "名称",
+  searchColTable: "所在表",
+  searchColType: "字段类型",
+  searchKindTable: "表",
+  searchKindView: "视图",
+  searchKindColumn: "字段",
+
+  histFilter: "过滤 SQL 或连接…",
+  histClear: "清空日志",
+  histEmpty: "还没有操作记录。执行 SQL、传输、生成或脱敏后会记录在这里。",
+  histColTime: "时间",
+  histColKind: "类型",
+  histColConnection: "连接",
+  histColDetail: "语句 / 摘要",
+  histColStatus: "状态",
+  histColElapsed: "耗时",
+  histKindSql: "SQL",
+  histKindTransfer: "数据传输",
+  histKindGenerate: "数据生成",
+  histKindMask: "数据脱敏",
+  histOk: "成功",
+  histError: "失败",
+});
+
+Object.assign(DICT.en, {
+  toolSectionTitle: "Tools",
+  toolSectionHint: "Navicat-style utilities: SQL console, data transfer, data generation, data masking, data dictionary, server monitor, object search and history.",
+  toolConsoleTitle: "SQL Console",
+  toolConsoleDesc: "Run any SQL statement and inspect result rows, affected rows and timing.",
+  toolTransferTitle: "Data Transfer",
+  toolTransferDesc: "Copy rows from multiple tables straight into another database: append or replace, auto-create tables, convert types.",
+  toolGenerateTitle: "Data Generation",
+  toolGenerateDesc: "Fill tables with typed test data (numbers, text, dates, booleans and more).",
+  toolMaskTitle: "Data Masking",
+  toolMaskDesc: "Apply null, fixed, partial mask, random or email rules per column and update rows by primary key.",
+  toolDictionaryTitle: "Data Dictionary",
+  toolDictionaryDesc: "Browse columns, types, primary keys, indexes and row counts for every table and copy it as Markdown.",
+  toolMonitorTitle: "Server Monitor",
+  toolMonitorDesc: "Watch connections, query counts, slow queries and database size, with optional auto refresh.",
+  toolSearchTitle: "Find in Database or Schema",
+  toolSearchDesc: "Search tables, views and columns by name to locate objects quickly.",
+  toolHistoryTitle: "History Log",
+  toolHistoryDesc: "Review SQL statements and bulk operations executed in this session.",
+
+  toolSourceLabel: "Source database",
+  toolTargetLabel: "Target database",
+  toolScopeConn: "Connection",
+  toolScopeNamespace: "Database / schema",
+  toolServerVersion: "Server version",
+  toolPickConnFirst: "Choose a connection first",
+  toolNoNamespaces: "No databases / schemas available",
+  toolNoTables: "This database / schema has no tables.",
+  toolSelectTables: "Select at least one table.",
+  toolNeedConn: "Choose a connection first.",
+  toolAll: "Select all",
+  toolNone: "Clear",
+  toolSelectedCount: "{n} table(s) selected",
+  nsDatabase: "Database",
+  nsSchema: "Schema",
+
+  consoleEditor: "SQL editor",
+  consoleShortcut: "Ctrl + Enter to run",
+  consolePlaceholder: "Enter SQL, e.g. SELECT * FROM users LIMIT 20",
+  consoleRun: "Run",
+  consoleClear: "Clear",
+  consoleEmpty: "Enter a SQL statement to run.",
+  consoleResultTitle: "Result",
+  consoleResultMeta: "{rows} row(s) returned · {ms} ms",
+  consoleAffected: "Statement executed, {n} row(s) affected.",
+  consoleRows: "{n} row(s) returned",
+  consoleRecent: "Recent statements",
+  consoleNoRecent: "Nothing executed yet.",
+
+  xferTables: "Tables to transfer",
+  xferMode: "Write mode",
+  xferAppend: "Append to target table",
+  xferReplace: "Replace target rows (delete existing rows first)",
+  xferCompare: "Compare & build plan",
+  xferRecompare: "Compare again",
+  xferExecute: "Transfer now",
+  xferBusyCompare: "Comparing tables and building the transfer plan…",
+  xferBusyExecute: "Transferring data…",
+  xferNeedSides: "Choose both source and target connections and databases / schemas.",
+  xferPlanTitle: "Transfer plan",
+  xferResultTitle: "Transfer result",
+  xferSummaryTables: "Tables",
+  xferSummaryCompared: "Ready",
+  xferSummaryFailed: "Failed",
+  xferSummaryCreate: "To create",
+  xferSummaryRows: "Source rows",
+  xferSummaryElapsed: "Elapsed",
+  xferColTable: "Table",
+  xferColAction: "Action",
+  xferColColumns: "Columns",
+  xferColRows: "Rows",
+  xferColStatus: "Status",
+  xferColNotes: "Notes",
+  xferActionCreate: "Create & copy",
+  xferActionAppend: "Append",
+  xferActionReplace: "Replace",
+  xferStatusOk: "Ready",
+  xferStatusError: "Failed",
+  xferDoneOk: "Completed",
+  xferDonePartial: "Completed with errors",
+  xferDdl: "Create DDL",
+  xferCols: "{n} column(s)",
+  xferResultMeta: "{total} tables · {executed} succeeded · {failed} failed · {rows} rows copied · {ms} ms",
+  xferSides: "Source / target",
+
+  genTables: "Tables to fill",
+  genRows: "Rows",
+  genRowsAll: "Apply to all",
+  genPrefix: "Text prefix",
+  genRun: "Generate data",
+  genBusy: "Generating test data…",
+  genHint: "Auto-increment columns are skipped; a single integer primary key continues from the current maximum. Up to 5000 rows per table.",
+  genResultTitle: "Generation result",
+  genResultMeta: "{total} tables · {succeeded} succeeded · {failed} failed · {inserted} rows inserted · {ms} ms",
+  genColTable: "Table",
+  genColRequested: "Requested",
+  genColInserted: "Inserted",
+  genColStatus: "Status",
+  genColNotes: "Notes",
+  genOk: "OK",
+  genFailed: "Failed",
+  genNoTables: "Select at least one table.",
+
+  maskTable: "Table",
+  maskHint: "Only regular tables with a primary key can be masked; rows are updated by primary key (up to 200,000 rows).",
+  maskNoPk: "This table has no primary key and cannot be masked.",
+  maskSelectTable: "Choose a table to mask.",
+  maskColColumn: "Column",
+  maskColType: "Type",
+  maskColRule: "Masking rule",
+  maskRuleNone: "Do not mask (keep value)",
+  maskRuleNull: "Set to NULL",
+  maskRuleFixed: "Fixed value",
+  maskRuleMask: "Partial mask (a***z)",
+  maskRuleRandom: "Random value",
+  maskRuleEmail: "Email mask (a***@domain)",
+  maskFixedPlaceholder: "Fixed value",
+  maskRun: "Mask data",
+  maskBusy: "Masking data…",
+  maskBusyDetail: "Table: {table} (updating rows by primary key)",
+  maskNoRules: "Choose a masking rule for at least one column.",
+  maskResultTitle: "Masking result",
+  maskResultMeta: "{rows} rows processed · {updated} rows updated · {ms} ms",
+  maskPkBadge: "PK",
+  maskHistory: "Mask {table} ({cols})",
+
+  dictBusy: "Building the data dictionary…",
+  dictRefresh: "Refresh",
+  dictCopy: "Copy Markdown",
+  dictCopied: "Data dictionary copied as Markdown.",
+  dictFilter: "Filter by table name…",
+  dictTableCount: "{n} tables",
+  dictRows: "~{n} rows",
+  dictRowsUnknown: "row count unknown",
+  dictColumns: "Columns",
+  dictIndexes: "Indexes",
+  dictNoIndexes: "No indexes",
+  dictNoPk: "No primary key",
+  dictEmpty: "No matching tables.",
+  dictNoData: "No tables in this scope.",
+  dictColOrder: "#",
+  dictColName: "Column",
+  dictColType: "Type",
+  dictColNull: "Nullable",
+  dictColDefault: "Default",
+  dictColAuto: "Auto inc",
+  dictColPk: "Primary key",
+  dictYes: "Yes",
+  dictNo: "No",
+  dictPkLabel: "Primary key",
+  dictMdTitle: "Data Dictionary",
+  dictMdGenerated: "Generated",
+  dictMdScope: "Scope",
+  dictMdRows: "Rows",
+  dictMdColumns: "Columns",
+  dictMdIndexes: "Indexes",
+  dictMdColColumn: "Column",
+  dictMdColType: "Type",
+  dictMdColNull: "Nullable",
+  dictMdColDefault: "Default",
+  dictMdColAuto: "Auto increment",
+  dictMdColPk: "Primary key",
+
+  monBusy: "Loading server metrics…",
+  monRefresh: "Refresh",
+  monAuto: "Auto refresh every 5s",
+  monUpdated: "Updated {time}",
+  monMetrics: "Server metrics",
+  monEmpty: "Select a connection to view server metrics.",
+  monMetric_Uptime: "Uptime (s)",
+  monMetric_uptime: "Uptime (s)",
+  monMetric_Threads_connected: "Open connections",
+  monMetric_Questions: "Total queries",
+  monMetric_Slow_queries: "Slow queries",
+  monMetric_Bytes_received: "Bytes received",
+  monMetric_Bytes_sent: "Bytes sent",
+  monMetric_db_size: "Database size",
+  monMetric_table_count: "Tables",
+  monMetric_connections: "Connections",
+  monMetric_active: "Active connections",
+  monMetric_cache_hit: "Cache hit ratio (%)",
+  monMetric_page_count: "Page count",
+  monMetric_page_size: "Page size (bytes)",
+  monMetric_free_pages: "Free pages",
+
+  searchKeywordPlaceholder: "Search table, view or column names…",
+  searchScopeTables: "Tables",
+  searchScopeViews: "Views",
+  searchScopeColumns: "Columns",
+  searchRun: "Find",
+  searchEmptyKeyword: "Enter a keyword to search.",
+  searchNoScopes: "Choose at least one object type.",
+  searchBusy: "Searching objects…",
+  searchSummary: "{total} object(s) found for \"{keyword}\"",
+  searchNoResults: "No matching objects found.",
+  searchColKind: "Type",
+  searchColName: "Name",
+  searchColTable: "Table",
+  searchColType: "Data type",
+  searchKindTable: "Table",
+  searchKindView: "View",
+  searchKindColumn: "Column",
+
+  histFilter: "Filter by SQL or connection…",
+  histClear: "Clear log",
+  histEmpty: "No operations yet. SQL statements, transfers, generation and masking runs will be listed here.",
+  histColTime: "Time",
+  histColKind: "Kind",
+  histColConnection: "Connection",
+  histColDetail: "Statement / summary",
+  histColStatus: "Status",
+  histColElapsed: "Elapsed",
+  histKindSql: "SQL",
+  histKindTransfer: "Transfer",
+  histKindGenerate: "Generate",
+  histKindMask: "Mask",
+  histOk: "OK",
+  histError: "Failed",
+});
+
+// DBX Data Sync tools workbench — Navicat-style "Tools" menu:
+// SQL console, Data Transfer, Data Generation, Data Masking, Data Dictionary,
+// Server Monitor, Find in Database/Schema and History Log.
+// Inlined before app.js; shared helpers (state, t, esc, rpc, render, ...) come from app.js.
+
+const TOOL_ICONS = {
+  console: '<path d="M4 17l6-5-6-5"/><path d="M12 19h8"/>',
+  transfer: '<path d="M4 7h13"/><path d="M14 4l3 3-3 3"/><path d="M20 17H7"/><path d="M10 14l-3 3 3 3"/>',
+  generate: '<path d="M12 3v18"/><path d="M3 12h18"/><rect x="3" y="3" width="18" height="18" rx="3"/>',
+  mask: '<path d="M12 3l7 3v6c0 4.2-2.9 7.5-7 9-4.1-1.5-7-4.8-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/>',
+  dictionary: '<path d="M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2V5z"/><path d="M8 7h7"/><path d="M8 11h7"/><path d="M8 15h4"/>',
+  monitor: '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+  history: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+};
+
+function toolIcon(name) {
+  return (
+    '<svg class="ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    (TOOL_ICONS[name] || "") +
+    "</svg>"
+  );
+}
+
+const TOOL_CARDS = [
+  { id: "console", icon: "console", title: "toolConsoleTitle", desc: "toolConsoleDesc" },
+  { id: "transfer", icon: "transfer", title: "toolTransferTitle", desc: "toolTransferDesc" },
+  { id: "generate", icon: "generate", title: "toolGenerateTitle", desc: "toolGenerateDesc" },
+  { id: "mask", icon: "mask", title: "toolMaskTitle", desc: "toolMaskDesc" },
+  { id: "dictionary", icon: "dictionary", title: "toolDictionaryTitle", desc: "toolDictionaryDesc" },
+  { id: "monitor", icon: "monitor", title: "toolMonitorTitle", desc: "toolMonitorDesc" },
+  { id: "search", icon: "search", title: "toolSearchTitle", desc: "toolSearchDesc" },
+  { id: "history", icon: "history", title: "toolHistoryTitle", desc: "toolHistoryDesc" },
+];
+
+const TOOL_META = {
+  console: { title: "toolConsoleTitle", desc: "toolConsoleDesc", icon: "console" },
+  transfer: { title: "toolTransferTitle", desc: "toolTransferDesc", icon: "transfer" },
+  generate: { title: "toolGenerateTitle", desc: "toolGenerateDesc", icon: "generate" },
+  mask: { title: "toolMaskTitle", desc: "toolMaskDesc", icon: "mask" },
+  dictionary: { title: "toolDictionaryTitle", desc: "toolDictionaryDesc", icon: "dictionary" },
+  monitor: { title: "toolMonitorTitle", desc: "toolMonitorDesc", icon: "monitor" },
+  search: { title: "toolSearchTitle", desc: "toolSearchDesc", icon: "search" },
+  history: { title: "toolHistoryTitle", desc: "toolHistoryDesc", icon: "history" },
+};
+
+const tools = {
+  console: { sql: "", result: null, error: "" },
+  transfer: { selected: {}, mode: "append", plan: null, result: null, error: "", scopeKey: "" },
+  generate: { selected: {}, rowsByTable: {}, rowsAll: 10, prefix: "test_", result: null, error: "", scopeKey: "" },
+  mask: { selectedTable: "", meta: null, metaKey: "", loading: false, rules: {}, result: null, error: "", scopeKey: "" },
+  dictionary: { data: null, error: "", busy: false, key: "", filter: "" },
+  monitor: { data: null, error: "", busy: false, auto: true, key: "", updatedAt: 0 },
+  search: { keyword: "", scopes: { table: true, view: true, column: true }, data: null, error: "", searched: false },
+  historyLog: [],
+  historyFilter: "",
+  historySeq: 0,
+  timer: null,
+};
+
+// ---------------------------------------------------------------------------
+// shared helpers
+// ---------------------------------------------------------------------------
+function shorten(text, max) {
+  const value = String(text === null || text === undefined ? "" : text).replace(/\s+/g, " ").trim();
+  return value.length > max ? value.slice(0, max - 1) + "…" : value;
+}
+
+function humanBytes(value) {
+  if (!isFinite(value)) return String(value);
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let number = Number(value);
+  let index = 0;
+  while (number >= 1024 && index < units.length - 1) {
+    number /= 1024;
+    index += 1;
+  }
+  return (index === 0 ? number.toFixed(0) : number.toFixed(number >= 100 ? 0 : 1)) + " " + units[index];
+}
+
+function scopePayload(side) {
+  return { connectionId: state[side].connectionId, namespace: state[side].namespace };
+}
+
+function toolScopeKey(side) {
+  return state[side].connectionId + "|" + state[side].namespace;
+}
+
+function toolErrorBox(text) {
+  if (!text) return "";
+  return '<div class="error-box tool-error">' + icon("err") + "<span>" + esc(text) + "</span></div>";
+}
+
+function toolChips(items) {
+  return (
+    '<div class="tool-chips">' +
+    items
+      .map(
+        (item) =>
+          '<span class="tool-chip"><span class="tool-chip-label">' +
+          esc(item.label) +
+          '</span><span class="tool-chip-value">' +
+          esc(item.value) +
+          "</span></span>",
+      )
+      .join("") +
+    "</div>"
+  );
+}
+
+function connectionName(id) {
+  const item = selectedConn(id);
+  return item ? item.name : id || "—";
+}
+
+function formatTime(ms) {
+  if (!ms) return "—";
+  try {
+    return new Date(ms).toLocaleString();
+  } catch (err) {
+    return String(ms);
+  }
+}
+
+async function copyTextToClipboard(text) {
+  const bridge = window.dbxPlugin;
+  if (bridge && typeof bridge.copy === "function") {
+    await bridge.copy(text);
+    return;
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  throw new Error("clipboard unavailable");
+}
+
+function pushHistory(entry) {
+  const id = ++tools.historySeq;
+  tools.historyLog.unshift(Object.assign({ id, time: Date.now() }, entry));
+  if (tools.historyLog.length > 100) tools.historyLog.length = 100;
+}
+
+// ---------------------------------------------------------------------------
+// home cards
+// ---------------------------------------------------------------------------
+function renderToolCards() {
+  return TOOL_CARDS.map(
+    (card) =>
+      '<button class="tool-mini" data-act="open-tool" data-tool="' +
+      card.id +
+      '"><span class="tool-mini-icon">' +
+      toolIcon(card.icon) +
+      '</span><span class="tool-mini-body"><span class="tool-mini-title">' +
+      esc(t(card.title)) +
+      '</span><span class="tool-mini-desc">' +
+      esc(t(card.desc)) +
+      "</span></span></button>",
+  ).join("");
+}
+
+// ---------------------------------------------------------------------------
+// tool shell & scope selectors
+// ---------------------------------------------------------------------------
+function renderToolShell(body) {
+  const meta = TOOL_META[state.tool] || { title: "", desc: "", icon: "console" };
+  return (
+    '<div class="page"><div class="page-inner tool-page">' +
+    '<div class="tool-head">' +
+    '<button class="btn small link" data-act="home">' +
+    icon("home") +
+    esc(t("backHome")) +
+    "</button>" +
+    '<div class="tool-title"><span class="tool-title-icon">' +
+    toolIcon(meta.icon) +
+    "</span><div><h1>" +
+    esc(t(meta.title)) +
+    "</h1><p>" +
+    esc(t(meta.desc)) +
+    "</p></div></div></div>" +
+    body +
+    "</div></div>"
+  );
+}
+
+function toolConnSelect(side) {
+  const s = state[side];
+  let options = '<option value="">' + esc(t("pickConnection")) + "</option>";
+  for (const item of state.connections) {
+    options +=
+      '<option value="' +
+      esc(item.id) +
+      '"' +
+      (item.id === s.connectionId ? " selected" : "") +
+      ">" +
+      esc(item.name || item.id) +
+      "</option>";
+  }
+  return '<select data-change="tool-conn" data-side="' + side + '">' + options + "</select>";
+}
+
+function toolNsSelect(side) {
+  const s = state[side];
+  if (!s.connectionId) return '<select disabled><option>' + esc(t("toolPickConnFirst")) + "</option></select>";
+  if (s.loadingNs) return '<select disabled><option>' + esc(t("loading")) + "</option></select>";
+  if (!s.namespaces.length) return '<select disabled><option>' + esc(t("toolNoNamespaces")) + "</option></select>";
+  let options = "";
+  for (const ns of s.namespaces) {
+    options +=
+      '<option value="' + esc(ns) + '"' + (ns === s.namespace ? " selected" : "") + ">" + esc(ns) + "</option>";
+  }
+  return '<select data-change="tool-ns" data-side="' + side + '">' + options + "</select>";
+}
+
+function toolScopeCard(side, labelKey, opts) {
+  const o = opts || {};
+  const s = state[side];
+  const conn = selectedConn(s.connectionId);
+  const info = state.connInfo[s.connectionId] || {};
+  let inner =
+    '<div class="tool-scope-label">' +
+    esc(t(labelKey)) +
+    '</div><div class="tool-scope-controls">' +
+    toolConnSelect(side);
+  if (!o.noNamespace) inner += toolNsSelect(side);
+  inner += "</div>";
+  if (conn) {
+    inner +=
+      '<div class="hint tool-scope-info">' +
+      esc(dialectLabel(conn.dialect)) +
+      (info.serverVersion ? " · " + esc(info.serverVersion) : "") +
+      "</div>";
+  }
+  return '<div class="tool-scope-item">' + inner + "</div>";
+}
+
+// ---------------------------------------------------------------------------
+// open / leave / scope sync
+// ---------------------------------------------------------------------------
+function stopMonitorTimer() {
+  if (tools.timer) {
+    clearInterval(tools.timer);
+    tools.timer = null;
+  }
+}
+
+function startMonitorTimer() {
+  stopMonitorTimer();
+  if (!tools.monitor.auto) return;
+  tools.timer = setInterval(() => {
+    if (state.view === "tool" && state.tool === "monitor" && !state.busy) loadMonitor(true);
+  }, 5000);
+}
+
+function dropTransferPlan() {
+  const tf = tools.transfer;
+  if (tf.plan && tf.plan.batchId) rpc("transfer/discard", { batchId: tf.plan.batchId }).catch(() => {});
+  tf.plan = null;
+}
+
+function leaveTool() {
+  stopMonitorTimer();
+  dropTransferPlan();
+  tools.transfer.result = null;
+  tools.transfer.error = "";
+  state.tool = "";
+}
+
+function resetToolForScope() {
+  const tool = state.tool;
+  if (tool === "console") {
+    tools.console.result = null;
+    tools.console.error = "";
+  } else if (tool === "transfer") {
+    tools.transfer.plan = null;
+    tools.transfer.result = null;
+    tools.transfer.error = "";
+  } else if (tool === "generate") {
+    tools.generate.result = null;
+    tools.generate.error = "";
+  } else if (tool === "mask") {
+    const m = tools.mask;
+    m.meta = null;
+    m.metaKey = "";
+    m.rules = {};
+    m.result = null;
+    m.error = "";
+    m.loading = false;
+  } else if (tool === "dictionary") {
+    tools.dictionary.data = null;
+    tools.dictionary.error = "";
+    tools.dictionary.key = "";
+  } else if (tool === "monitor") {
+    tools.monitor.data = null;
+    tools.monitor.error = "";
+    tools.monitor.key = "";
+  } else if (tool === "search") {
+    tools.search.data = null;
+    tools.search.error = "";
+    tools.search.searched = false;
+  }
+}
+
+async function openTool(tool) {
+  if (state.busy || !TOOL_META[tool]) return;
+  if (state.view === "wizard") dropBatchesSilently();
+  leaveTool();
+  state.view = "tool";
+  state.tool = tool;
+  if (!state.source.connectionId && state.connections.length) state.source.connectionId = state.connections[0].id;
+  if (tool === "transfer" && !state.target.connectionId && state.connections.length) {
+    const other = state.connections.find((item) => item.id !== state.source.connectionId) || state.connections[0];
+    state.target.connectionId = other.id;
+  }
+  render();
+  await ensureToolScope();
+  if (state.view === "tool" && state.tool === "monitor") startMonitorTimer();
+  render();
+}
+
+async function ensureToolScope() {
+  const tool = state.tool;
+  if (!tool) return;
+  await ensureConnInfoForSide("source");
+  await ensureNamespaces("source");
+  if (tool === "transfer") {
+    await ensureConnInfoForSide("target");
+    await ensureNamespaces("target");
+  }
+  if (state.tool !== tool) return;
+  await toolScopeReady();
+}
+
+async function toolScopeReady() {
+  const tool = state.tool;
+  if (!tool) return;
+  if (!state.source.connectionId) {
+    render();
+    return;
+  }
+  if (tool === "monitor") {
+    await loadMonitor(false);
+    return;
+  }
+  if (tool === "dictionary") {
+    await loadDictionary(false);
+    return;
+  }
+  if (tool === "console" || tool === "search" || tool === "history") {
+    render();
+    return;
+  }
+  await loadSideTables("source");
+  if (state.tool !== tool) return;
+  if (tool === "transfer") syncTransferTables();
+  else if (tool === "generate") syncGenerateTables();
+  else if (tool === "mask") syncMaskTable();
+  render();
+  if (tool === "mask") {
+    const m = tools.mask;
+    const key = state.source.connectionId + "|" + state.source.namespace + "|" + m.selectedTable;
+    if (m.selectedTable && (!m.meta || m.metaKey !== key)) await loadMaskMeta();
+  }
+}
+
+async function onToolConnChange(side, connectionId) {
+  const s = state[side];
+  if (s.connectionId === connectionId) return;
+  const tool = state.tool;
+  if (tool === "transfer") dropTransferPlan();
+  resetToolForScope();
+  s.connectionId = connectionId;
+  s.namespaces = [];
+  s.namespace = "";
+  s.nsKey = "";
+  s.namespaceKind = "database";
+  s.tables = [];
+  s.tablesKey = "";
+  s.tablesLoaded = false;
+  s.loadingNs = false;
+  s.error = "";
+  render();
+  if (!connectionId) return;
+  await ensureConnInfoForSide(side);
+  await loadNamespaces(side);
+  if (state.tool !== tool || state.view !== "tool") return;
+  if (side === "source") await toolScopeReady();
+  else render();
+}
+
+async function onToolNsChange(side, namespace) {
+  const s = state[side];
+  if (s.namespace === namespace) return;
+  const tool = state.tool;
+  if (tool === "transfer") dropTransferPlan();
+  resetToolForScope();
+  s.namespace = namespace;
+  s.tables = [];
+  s.tablesKey = "";
+  s.tablesLoaded = false;
+  render();
+  if (side === "source") await toolScopeReady();
+  else render();
+}
+
+// ---------------------------------------------------------------------------
+// tool: SQL console
+// ---------------------------------------------------------------------------
+function renderQueryResult(result) {
+  if (!result) return "";
+  const hasColumns = result.columns && result.columns.length;
+  const meta = hasColumns
+    ? t("consoleResultMeta", { rows: result.rowCount, ms: result.elapsedMs })
+    : t("consoleAffected", { n: result.affectedRows });
+  let body = "";
+  if (hasColumns) {
+    const head =
+      '<tr><th class="num-col">#</th>' +
+      result.columns.map((name) => "<th>" + esc(name) + "</th>").join("") +
+      "</tr>";
+    const rows = result.rows
+      .map(
+        (row, index) =>
+          '<tr><td class="num-col">' +
+          (index + 1) +
+          "</td>" +
+          row.map((cell) => "<td>" + valueHtml(cell) + "</td>").join("") +
+          "</tr>",
+      )
+      .join("");
+    body = '<div class="table-wrap tool-table-wrap"><table class="data-table"><thead>' + head + "</thead><tbody>" + rows + "</tbody></table></div>";
+  }
+  return (
+    '<div class="tool-panel"><div class="tool-panel-head"><span>' +
+    esc(t("consoleResultTitle")) +
+    '</span><span class="hint">' +
+    esc(meta) +
+    "</span></div>" +
+    body +
+    "</div>"
+  );
+}
+
+function renderConsole() {
+  const c = tools.console;
+  const conn = selectedConn(state.source.connectionId);
+  const recent = tools.historyLog.filter((item) => item.kind === "sql").slice(0, 5);
+  let body =
+    '<div class="tool-scope">' +
+    toolScopeCard("source", "toolScopeConn", { noNamespace: true }) +
+    "</div>" +
+    '<div class="tool-panel">' +
+    '<div class="tool-panel-head"><span>' +
+    esc(t("consoleEditor")) +
+    '</span><span class="hint">' +
+    esc(t("consoleShortcut")) +
+    "</span></div>" +
+    '<textarea class="sql-editor" id="tool-sql-editor" data-input="console-sql" spellcheck="false" placeholder="' +
+    esc(t("consolePlaceholder")) +
+    '">' +
+    esc(c.sql) +
+    "</textarea>" +
+    '<div class="tool-toolbar">' +
+    '<button class="btn primary" data-act="console-run"' +
+    (conn ? "" : " disabled") +
+    ">" +
+    toolIcon("console") +
+    esc(t("consoleRun")) +
+    "</button>" +
+    '<button class="btn" data-act="console-clear">' +
+    esc(t("consoleClear")) +
+    "</button>" +
+    "</div></div>" +
+    toolErrorBox(c.error) +
+    renderQueryResult(c.result);
+  body +=
+    '<div class="tool-panel"><div class="tool-panel-head"><span>' +
+    esc(t("consoleRecent")) +
+    "</span></div>";
+  if (recent.length) {
+    body +=
+      '<div class="tool-recent">' +
+      recent
+        .map(
+          (item) =>
+            '<button class="tool-recent-item" data-act="console-use-history" data-id="' +
+            item.id +
+            '" title="' +
+            esc(item.sql) +
+            '"><span class="badge ' +
+            (item.ok ? "badge-ok" : "badge-err") +
+            '">' +
+            esc(item.ok ? t("histOk") : t("histError")) +
+            '</span><code class="mono">' +
+            esc(shorten(item.sql, 140)) +
+            '</code><span class="hint">' +
+            esc((item.elapsedMs || 0) + " ms") +
+            "</span></button>",
+        )
+        .join("") +
+      "</div>";
+  } else {
+    body += '<div class="hint tool-empty-line">' + esc(t("consoleNoRecent")) + "</div>";
+  }
+  body += "</div>";
+  return renderToolShell(body);
+}
+
+async function runConsole() {
+  const c = tools.console;
+  const connectionId = state.source.connectionId;
+  const sql = (c.sql || "").trim();
+  if (!connectionId) {
+    toast(t("toolNeedConn"), "error");
+    return;
+  }
+  if (!sql) {
+    toast(t("consoleEmpty"), "error");
+    return;
+  }
+  c.error = "";
+  c.result = null;
+  state.busy = { kind: "load", title: t("loading"), detail: t("progressWait") };
+  render();
+  const started = Date.now();
+  try {
+    const resp = await rpc("query/execute", { connectionId, sql, maxRows: 500 });
+    c.result = Object.assign({ sql }, resp);
+    pushHistory({
+      kind: "sql",
+      connectionId,
+      sql,
+      ok: true,
+      elapsedMs: resp.elapsedMs,
+      detail: resp.columns && resp.columns.length ? t("consoleRows", { n: resp.rowCount }) : t("consoleAffected", { n: resp.affectedRows }),
+    });
+  } catch (err) {
+    c.error = errorText(err);
+    pushHistory({
+      kind: "sql",
+      connectionId,
+      sql,
+      ok: false,
+      elapsedMs: Date.now() - started,
+      detail: c.error,
+    });
+  }
+  state.busy = null;
+  render();
+}
+
+// ---------------------------------------------------------------------------
+// tool: data transfer
+// ---------------------------------------------------------------------------
+function syncTransferTables() {
+  const tf = tools.transfer;
+  const key = toolScopeKey("source");
+  const items = state.source.tables || [];
+  if (tf.scopeKey !== key) {
+    tf.scopeKey = key;
+    tf.selected = {};
+    items.forEach((tb) => {
+      tf.selected[tb.name] = tb.kind === "table";
+    });
+    return;
+  }
+  const names = new Set(items.map((tb) => tb.name));
+  Object.keys(tf.selected).forEach((name) => {
+    if (!names.has(name)) delete tf.selected[name];
+  });
+  items.forEach((tb) => {
+    if (tf.selected[tb.name] === undefined) tf.selected[tb.name] = tb.kind === "table";
+  });
+}
+
+function selectedTransferNames() {
+  const tf = tools.transfer;
+  return (state.source.tables || [])
+    .filter((tb) => tb.kind === "table" && tf.selected[tb.name])
+    .map((tb) => tb.name);
+}
+
+function transferReady() {
+  return !!(
+    state.source.connectionId &&
+    state.source.namespace &&
+    state.target.connectionId &&
+    state.target.namespace &&
+    selectedTransferNames().length
+  );
+}
+
+function transferActionLabel(entry) {
+  if (entry.status === "error") return "—";
+  if (entry.create) return t("xferActionCreate");
+  return entry.mode === "replace" ? t("xferActionReplace") : t("xferActionAppend");
+}
+
+function renderTransferNotes(entry) {
+  const parts = [];
+  for (const warning of entry.warnings || []) parts.push('<div class="note-line warn">' + esc(warning) + "</div>");
+  if (entry.error) parts.push('<div class="note-line err">' + esc(entry.error) + "</div>");
+  if (entry.skippedColumns && entry.skippedColumns.length) {
+    parts.push('<div class="note-line">' + esc(t("xferCols", { n: entry.skippedColumns.length })) + ": " + esc(entry.skippedColumns.join(", ")) + "</div>");
+  }
+  if (entry.ddl && entry.ddl.length) {
+    parts.push(
+      '<details class="ddl-details"><summary>' +
+        esc(t("xferDdl")) +
+        " (" +
+        entry.ddl.length +
+        ')</summary><pre class="sql-block">' +
+        esc(entry.ddl.join(";\n") + ";") +
+        "</pre></details>",
+    );
+  }
+  return parts.length ? parts.join("") : '<span class="muted">—</span>';
+}
+
+function renderTransferPlan(plan, mode) {
+  const summary = plan.summary || {};
+  const chips = toolChips([
+    { label: t("xferSummaryTables"), value: summary.tables || 0 },
+    { label: t("xferSummaryCompared"), value: summary.compared || 0 },
+    { label: t("xferSummaryFailed"), value: summary.failed || 0 },
+    { label: t("xferSummaryCreate"), value: summary.willCreate || 0 },
+    { label: t("xferSummaryRows"), value: summary.totalRows || 0 },
+    { label: t("xferSummaryElapsed"), value: (summary.elapsedMs || 0) + " ms" },
+  ]);
+  const head =
+    "<tr><th>" +
+    esc(t("xferColTable")) +
+    "</th><th>" +
+    esc(t("xferColAction")) +
+    "</th><th>" +
+    esc(t("xferColColumns")) +
+    "</th><th>" +
+    esc(t("xferColRows")) +
+    "</th><th>" +
+    esc(t("xferColStatus")) +
+    "</th><th>" +
+    esc(t("xferColNotes")) +
+    "</th></tr>";
+  const rows = (plan.entries || [])
+    .map(
+      (entry) =>
+        "<tr><td><span class=\"mono\">" +
+        esc(entry.name) +
+        "</span></td><td>" +
+        esc(transferActionLabel(entry)) +
+        '</td><td class="num-col">' +
+        (entry.columns ? entry.columns.length : 0) +
+        '</td><td class="num-col">' +
+        (entry.rowCount === null || entry.rowCount === undefined ? "—" : entry.rowCount) +
+        '</td><td><span class="badge ' +
+        (entry.status === "error" ? "badge-err" : "badge-ok") +
+        '">' +
+        esc(entry.status === "error" ? t("xferStatusError") : t("xferStatusOk")) +
+        "</span></td><td>" +
+        renderTransferNotes(entry) +
+        "</td></tr>",
+    )
+    .join("");
+  return (
+    '<div class="tool-panel"><div class="tool-panel-head"><span>' +
+    esc(t("xferPlanTitle")) +
+    '</span><span class="hint mono">' +
+    esc(plan.batchId || "") +
+    " · " +
+    esc(mode === "replace" ? t("xferActionReplace") : t("xferActionAppend")) +
+    "</span></div>" +
+    chips +
+    '<div class="table-wrap tool-table-wrap"><table class="data-table"><thead>' +
+    head +
+    "</thead><tbody>" +
+    rows +
+    "</tbody></table></div></div>"
+  );
+}
+
+function renderTransferResult(result) {
+  const head =
+    "<tr><th>" +
+    esc(t("xferColTable")) +
+    "</th><th>" +
+    esc(t("xferColStatus")) +
+    "</th><th>" +
+    esc(t("xferColRows")) +
+    "</th><th>" +
+    esc(t("xferSummaryElapsed")) +
+    "</th><th>" +
+    esc(t("xferColNotes")) +
+    "</th></tr>";
+  const rows = (result.tables || [])
+    .map(
+      (entry) =>
+        "<tr><td><span class=\"mono\">" +
+        esc(entry.name) +
+        '</span></td><td><span class="badge ' +
+        (entry.error ? "badge-err" : "badge-ok") +
+        '">' +
+        esc(entry.error ? t("xferStatusError") : t("histOk")) +
+        '</span></td><td class="num-col">' +
+        (entry.rowsCopied || 0) +
+        '</td><td class="num-col">' +
+        (entry.elapsedMs || 0) +
+        " ms</td><td>" +
+        renderTransferNotes(entry) +
+        "</td></tr>",
+    )
+    .join("");
+  return (
+    '<div class="tool-panel ' +
+    (result.success ? "panel-ok" : "panel-warn") +
+    '"><div class="tool-panel-head"><span>' +
+    esc(t("xferResultTitle")) +
+    '</span><span class="badge ' +
+    (result.success ? "badge-ok" : "badge-warn") +
+    '">' +
+    esc(result.success ? t("xferDoneOk") : t("xferDonePartial")) +
+    "</span></div>" +
+    '<div class="hint tool-result-meta">' +
+    esc(
+      t("xferResultMeta", {
+        total: result.total || 0,
+        executed: result.executed || 0,
+        failed: result.failed || 0,
+        rows: result.rowsCopied || 0,
+        ms: result.elapsedMs || 0,
+      }),
+    ) +
+    '</div><div class="table-wrap tool-table-wrap"><table class="data-table"><thead>' +
+    head +
+    "</thead><tbody>" +
+    rows +
+    "</tbody></table></div></div>"
+  );
+}
+
+function renderTransfer() {
+  const tf = tools.transfer;
+  const items = state.source.tables || [];
+  const selectedCount = selectedTransferNames().length;
+  let body =
+    '<div class="tool-scope tool-scope--pair">' +
+    toolScopeCard("source", "toolSourceLabel") +
+    toolScopeCard("target", "toolTargetLabel") +
+    "</div>" +
+    '<div class="tool-panel"><div class="tool-panel-head"><span>' +
+    esc(t("xferTables")) +
+    '</span><span class="hint">' +
+    esc(t("toolSelectedCount", { n: selectedCount })) +
+    '</span></div><div class="tool-toolbar"><button class="btn small" data-act="transfer-select-all" data-on="1">' +
+    esc(t("toolAll")) +
+    '</button><button class="btn small" data-act="transfer-select-all" data-on="0">' +
+    esc(t("toolNone")) +
+    '</button><span class="toolbar-sep"></span><span class="tool-field-label">' +
+    esc(t("xferMode")) +
+    '</span><label class="check"><input type="radio" name="xfer-mode" data-change="transfer-mode" value="append"' +
+    (tf.mode !== "replace" ? " checked" : "") +
+    ">" +
+    esc(t("xferAppend")) +
+    '</label><label class="check"><input type="radio" name="xfer-mode" data-change="transfer-mode" value="replace"' +
+    (tf.mode === "replace" ? " checked" : "") +
+    ">" +
+    esc(t("xferReplace")) +
+    "</label></div>";
+  if (state.source.loadingTables) {
+    body += '<div class="hint tool-empty-line">' + esc(t("loading")) + "</div>";
+  } else if (!items.length) {
+    body += '<div class="hint tool-empty-line">' + esc(t("toolNoTables")) + "</div>";
+  } else {
+    body +=
+      '<div class="tool-table-list">' +
+      items
+        .map((tb) => {
+          const isView = tb.kind !== "table";
+          const checked = !isView && !!tf.selected[tb.name];
+          return (
+            '<label class="tool-table-row' +
+            (checked ? " checked" : "") +
+            (isView ? " disabled" : "") +
+            '"><input type="checkbox" data-change="transfer-table" data-name="' +
+            esc(tb.name) +
+            '"' +
+            (checked ? " checked" : "") +
+            (isView ? " disabled" : "") +
+            '><span class="tool-table-name mono">' +
+            esc(tb.name) +
+            "</span>" +
+            (isView ? '<span class="badge badge-view">' + esc(t("searchKindView")) + "</span>" : "") +
+            "</label>"
+          );
+        })
+        .join("") +
+      "</div>";
+  }
+  body += "</div>";
+  body += toolErrorBox(tf.error);
+  if (tf.plan && !tf.result) {
+    body += renderTransferPlan(tf.plan, tf.mode);
+    body +=
+      '<div class="tool-actions">' +
+      '<button class="btn primary" data-act="transfer-execute">' +
+      toolIcon("transfer") +
+      esc(t("xferExecute")) +
+      "</button>" +
+      '<button class="btn" data-act="transfer-recompare">' +
+      esc(t("xferRecompare")) +
+      "</button></div>";
+  } else if (tf.result) {
+    body += renderTransferResult(tf.result);
+    body +=
+      '<div class="tool-actions"><button class="btn" data-act="transfer-recompare">' +
+      icon("refresh") +
+      esc(t("xferRecompare")) +
+      "</button></div>";
+  } else {
+    body +=
+      '<div class="tool-actions"><button class="btn primary" data-act="transfer-compare"' +
+      (transferReady() ? "" : " disabled") +
+      ">" +
+      toolIcon("transfer") +
+      esc(t("xferCompare")) +
+      "</button></div>";
+  }
+  return renderToolShell(body);
+}
+
+async function runTransferCompare() {
+  const tf = tools.transfer;
+  tf.error = "";
+  tf.result = null;
+  dropTransferPlan();
+  if (!state.source.connectionId || !state.target.connectionId || !state.source.namespace || !state.target.namespace) {
+    tf.error = t("xferNeedSides");
+    render();
+    return;
+  }
+  const names = selectedTransferNames();
+  if (!names.length) {
+    toast(t("toolSelectTables"), "error");
+    return;
+  }
+  state.busy = { kind: "load", title: t("xferBusyCompare"), detail: t("progressWait") };
+  render();
+  try {
+    const plan = await rpc("transfer/compare", {
+      source: scopePayload("source"),
+      target: scopePayload("target"),
+      tables: names,
+      mode: tf.mode,
+    });
+    tf.plan = plan;
+  } catch (err) {
+    tf.error = errorText(err);
+  }
+  state.busy = null;
+  render();
+}
+
+async function runTransferExecute() {
+  const tf = tools.transfer;
+  if (!tf.plan || !tf.plan.batchId) return;
+  tf.error = "";
+  const all = (tf.plan.entries || []).length;
+  state.busy = { kind: "execute", title: t("xferBusyExecute"), detail: t("progressWait"), total: all, done: 0, table: "" };
+  render();
+  try {
+    const result = await rpc("transfer/execute", { batchId: tf.plan.batchId, continueOnError: true });
+    tf.result = result;
+    pushHistory({
+      kind: "transfer",
+      connectionId: state.source.connectionId,
+      sql: "TRANSFER " + connectionName(state.source.connectionId) + " / " + state.source.namespace + " → " + connectionName(state.target.connectionId) + " / " + state.target.namespace + ": " + selectedTransferNames().join(", "),
+      ok: !!result.success,
+      elapsedMs: result.elapsedMs || 0,
+      detail: t("xferResultMeta", {
+        total: result.total || 0,
+        executed: result.executed || 0,
+        failed: result.failed || 0,
+        rows: result.rowsCopied || 0,
+        ms: result.elapsedMs || 0,
+      }),
+    });
+  } catch (err) {
+    tf.error = errorText(err);
+  }
+  state.busy = null;
+  render();
+}
+
+// ---------------------------------------------------------------------------
+// tool: data generation
+// ---------------------------------------------------------------------------
+function syncGenerateTables() {
+  const g = tools.generate;
+  const key = toolScopeKey("source");
+  const items = (state.source.tables || []).filter((tb) => tb.kind === "table");
+  if (g.scopeKey !== key) {
+    g.scopeKey = key;
+    g.selected = {};
+    g.rowsByTable = {};
+    items.forEach((tb) => {
+      g.selected[tb.name] = false;
+      g.rowsByTable[tb.name] = g.rowsAll || 10;
+    });
+    return;
+  }
+  const names = new Set(items.map((tb) => tb.name));
+  Object.keys(g.selected).forEach((name) => {
+    if (!names.has(name)) {
+      delete g.selected[name];
+      delete g.rowsByTable[name];
+    }
+  });
+  items.forEach((tb) => {
+    if (g.selected[tb.name] === undefined) g.selected[tb.name] = false;
+    if (g.rowsByTable[tb.name] === undefined) g.rowsByTable[tb.name] = g.rowsAll || 10;
+  });
+}
+
+function renderGenerateResult(result) {
+  const chips = toolChips([
+    { label: t("xferSummaryTables"), value: result.total || 0 },
+    { label: t("genOk"), value: result.succeeded || 0 },
+    { label: t("genFailed"), value: result.failed || 0 },
+    { label: t("genColInserted"), value: result.inserted || 0 },
+    { label: t("xferSummaryElapsed"), value: (result.elapsedMs || 0) + " ms" },
+  ]);
+  const head =
+    "<tr><th>" +
+    esc(t("genColTable")) +
+    "</th><th>" +
+    esc(t("genColRequested")) +
+    "</th><th>" +
+    esc(t("genColInserted")) +
+    "</th><th>" +
+    esc(t("genColStatus")) +
+    "</th><th>" +
+    esc(t("genColNotes")) +
+    "</th></tr>";
+  const rows = (result.tables || [])
+    .map(
+      (entry) =>
+        "<tr><td><span class=\"mono\">" +
+        esc(entry.table) +
+        '</span></td><td class="num-col">' +
+        (entry.requestedRows === null || entry.requestedRows === undefined ? "—" : entry.requestedRows) +
+        '</td><td class="num-col">' +
+        (entry.insertedRows || 0) +
+        '</td><td><span class="badge ' +
+        (entry.success ? "badge-ok" : "badge-err") +
+        '">' +
+        esc(entry.success ? t("genOk") : t("genFailed")) +
+        '</span></td><td class="num-cell">' +
+        (entry.error ? '<span class="note-line err">' + esc(entry.error) + "</span>" : '<span class="muted">—</span>') +
+        "</td></tr>",
+    )
+    .join("");
+  return (
+    '<div class="tool-panel ' +
+    (result.success ? "panel-ok" : "panel-warn") +
+    '"><div class="tool-panel-head"><span>' +
+    esc(t("genResultTitle")) +
+    "</span></div>" +
+    chips +
+    '<div class="table-wrap tool-table-wrap"><table class="data-table"><thead>' +
+    head +
+    "</thead><tbody>" +
+    rows +
+    "</tbody></table></div></div>"
+  );
+}
+
+function renderGenerate() {
+  const g = tools.generate;
+  const items = (state.source.tables || []).filter((tb) => tb.kind === "table");
+  const selectedCount = items.filter((tb) => g.selected[tb.name]).length;
+  let body =
+    '<div class="tool-scope">' +
+    toolScopeCard("source", "toolSourceLabel") +
+    "</div>" +
+    '<div class="tool-panel"><div class="tool-panel-head"><span>' +
+    esc(t("genTables")) +
+    '</span><span class="hint">' +
+    esc(t("toolSelectedCount", { n: selectedCount })) +
+    '</span></div><div class="tool-toolbar"><button class="btn small" data-act="generate-select-all" data-on="1">' +
+    esc(t("toolAll")) +
+    '</button><button class="btn small" data-act="generate-select-all" data-on="0">' +
+    esc(t("toolNone")) +
+    '</button><span class="toolbar-sep"></span><span class="tool-field-label">' +
+    esc(t("genRowsAll")) +
+    '</span><input class="input-num" type="number" min="1" max="5000" value="' +
+    esc(g.rowsAll) +
+    '" data-change="gen-rows-all"><span class="toolbar-sep"></span><span class="tool-field-label">' +
+    esc(t("genPrefix")) +
+    '</span><input type="text" class="input-prefix" value="' +
+    esc(g.prefix) +
+    '" data-input="gen-prefix" placeholder="test_"></div>' +
+    '<div class="hint tool-hint">' +
+    esc(t("genHint")) +
+    "</div>";
+  if (state.source.loadingTables) {
+    body += '<div class="hint tool-empty-line">' + esc(t("loading")) + "</div>";
+  } else if (!items.length) {
+    body += '<div class="hint tool-empty-line">' + esc(t("toolNoTables")) + "</div>";
+  } else {
+    body +=
+      '<div class="tool-table-list">' +
+      items
+        .map((tb) => {
+          const checked = !!g.selected[tb.name];
+          const rows = g.rowsByTable[tb.name] === undefined ? g.rowsAll : g.rowsByTable[tb.name];
+          return (
+            '<div class="tool-table-row' +
+            (checked ? " checked" : "") +
+            '"><label class="check grow"><input type="checkbox" data-change="generate-table" data-name="' +
+            esc(tb.name) +
+            '"' +
+            (checked ? " checked" : "") +
+            '><span class="tool-table-name mono">' +
+            esc(tb.name) +
+            '</span></label><label class="tool-rows-field"><span class="hint">' +
+            esc(t("genRows")) +
+            '</span><input type="number" min="1" max="5000" value="' +
+            esc(rows) +
+            '" data-change="generate-rows" data-name="' +
+            esc(tb.name) +
+            '"></label></div>'
+          );
+        })
+        .join("") +
+      "</div>";
+  }
+  body +=
+    '<div class="tool-actions"><button class="btn primary" data-act="generate-run"' +
+    (selectedCount ? "" : " disabled") +
+    ">" +
+    toolIcon("generate") +
+    esc(t("genRun")) +
+    "</button></div></div>" +
+    toolErrorBox(g.error) +
+    (g.result ? renderGenerateResult(g.result) : "");
+  return renderToolShell(body);
+}
+
+function clampRows(value) {
+  const number = Math.floor(Number(value));
+  if (!isFinite(number) || number < 1) return 1;
+  if (number > 5000) return 5000;
+  return number;
+}
+
+async function runGenerate() {
+  const g = tools.generate;
+  g.error = "";
+  const tables = (state.source.tables || [])
+    .filter((tb) => tb.kind === "table" && g.selected[tb.name])
+    .map((tb) => ({ table: tb.name, rows: clampRows(g.rowsByTable[tb.name]) }));
+  if (!tables.length) {
+    toast(t("genNoTables"), "error");
+    return;
+  }
+  state.busy = { kind: "load", title: t("genBusy"), detail: tables.map((item) => item.table).slice(0, 4).join(", ") };
+  render();
+  try {
+    const resp = await rpc("generate/run", {
+      scope: scopePayload("source"),
+      tables,
+      prefix: g.prefix || "test_",
+    });
+    g.result = resp;
+    pushHistory({
+      kind: "generate",
+      connectionId: state.source.connectionId,
+      sql: "GENERATE " + tables.map((item) => item.table + "×" + item.rows).join(", "),
+      ok: !!resp.success,
+      elapsedMs: resp.elapsedMs || 0,
+      detail: t("genResultMeta", {
+        total: resp.total || 0,
+        succeeded: resp.succeeded || 0,
+        failed: resp.failed || 0,
+        inserted: resp.inserted || 0,
+        ms: resp.elapsedMs || 0,
+      }),
+    });
+  } catch (err) {
+    g.error = errorText(err);
+  }
+  state.busy = null;
+  render();
+}
+
+// ---------------------------------------------------------------------------
+// tool: data masking
+// ---------------------------------------------------------------------------
+function syncMaskTable() {
+  const m = tools.mask;
+  const key = toolScopeKey("source");
+  const tables = (state.source.tables || []).filter((tb) => tb.kind === "table").map((tb) => tb.name);
+  if (m.scopeKey !== key) {
+    m.scopeKey = key;
+    m.selectedTable = tables[0] || "";
+    m.meta = null;
+    m.metaKey = "";
+    m.rules = {};
+    m.result = null;
+    m.error = "";
+    return;
+  }
+  if (!tables.includes(m.selectedTable)) {
+    m.selectedTable = tables[0] || "";
+    m.meta = null;
+    m.metaKey = "";
+    m.rules = {};
+    m.result = null;
+  }
+}
+
+async function loadMaskMeta() {
+  const m = tools.mask;
+  const table = m.selectedTable;
+  m.meta = null;
+  m.metaKey = "";
+  m.rules = {};
+  m.result = null;
+  m.error = "";
+  if (!table) {
+    render();
+    return;
+  }
+  const key = state.source.connectionId + "|" + state.source.namespace + "|" + table;
+  m.loading = true;
+  render();
+  try {
+    const meta = await rpc("sync/table_meta", {
+      connectionId: state.source.connectionId,
+      namespace: state.source.namespace,
+      table,
+    });
+    if (tools.mask === m && m.selectedTable === table) {
+      m.meta = meta;
+      m.metaKey = key;
+    }
+  } catch (err) {
+    if (tools.mask === m && m.selectedTable === table) m.error = errorText(err);
+  }
+  m.loading = false;
+  if (state.view === "tool" && state.tool === "mask") render();
+}
+
+function ruleLabel(rule) {
+  switch (rule) {
+    case "null":
+      return t("maskRuleNull");
+    case "fixed":
+      return t("maskRuleFixed");
+    case "mask":
+      return t("maskRuleMask");
+    case "random":
+      return t("maskRuleRandom");
+    case "email":
+      return t("maskRuleEmail");
+    default:
+      return t("maskRuleNone");
+  }
+}
+
+function renderMask() {
+  const m = tools.mask;
+  const tables = (state.source.tables || []).filter((tb) => tb.kind === "table");
+  let body = '<div class="tool-scope">' + toolScopeCard("source", "toolSourceLabel") + "</div>";
+  let options = "";
+  for (const tb of tables) {
+    options +=
+      '<option value="' + esc(tb.name) + '"' + (tb.name === m.selectedTable ? " selected" : "") + ">" + esc(tb.name) + "</option>";
+  }
+  body +=
+    '<div class="tool-panel"><div class="tool-panel-head"><span>' +
+    esc(t("maskTable")) +
+    '</span><span class="hint">' +
+    esc(t("maskHint")) +
+    '</span></div><div class="tool-toolbar"><select data-change="mask-table"' +
+    (tables.length ? "" : " disabled") +
+    ">" +
+    (tables.length ? options : '<option value="">' + esc(t("toolNoTables")) + "</option>") +
+    "</select>";
+  const meta = m.meta;
+  const hasPk = !!(meta && meta.primaryKey && meta.primaryKey.length);
+  const rulesUsed = meta ? (meta.columns || []).filter((col) => m.rules[col.name] && m.rules[col.name].rule).length : 0;
+  body +=
+    '<span class="grow"></span><button class="btn primary" data-act="mask-run"' +
+    (meta && hasPk && rulesUsed ? "" : " disabled") +
+    ">" +
+    toolIcon("mask") +
+    esc(t("maskRun")) +
+    "</button></div>";
+  if (state.source.loadingTables || m.loading) {
+    body += '<div class="hint tool-empty-line">' + esc(t("loading")) + "</div>";
+  } else if (!tables.length) {
+    body += '<div class="hint tool-empty-line">' + esc(t("toolNoTables")) + "</div>";
+  } else if (!m.selectedTable) {
+    body += '<div class="hint tool-empty-line">' + esc(t("maskSelectTable")) + "</div>";
+  } else if (meta && !hasPk) {
+    body +=
+      '<div class="error-box tool-error">' +
+      icon("warn") +
+      "<span>" +
+      esc(t("maskNoPk")) +
+      "</span></div>";
+  }
+  if (meta && meta.columns) {
+    const pkSet = new Set(meta.primaryKey || []);
+    let rows = "";
+    for (const col of meta.columns) {
+      const current = m.rules[col.name] || { rule: "", value: "" };
+      const rule = current.rule || "";
+      const ruleOptions = ["", "null", "fixed", "mask", "random", "email"]
+        .map(
+          (value) =>
+            '<option value="' +
+            value +
+            '"' +
+            (value === rule ? " selected" : "") +
+            ">" +
+            esc(ruleLabel(value)) +
+            "</option>",
+        )
+        .join("");
+      rows +=
+        '<tr><td><span class="mono">' +
+        esc(col.name) +
+        "</span>" +
+        (pkSet.has(col.name) || col.primaryKey ? ' <span class="badge badge-pk">' + esc(t("maskPkBadge")) + "</span>" : "") +
+        '</td><td class="mono">' +
+        esc(col.dataType || col.data_type || "") +
+        '</td><td><select data-change="mask-rule" data-column="' +
+        esc(col.name) +
+        '">' +
+        ruleOptions +
+        "</select>" +
+        (rule === "fixed"
+          ? ' <input type="text" class="input-fixed" value="' +
+            esc(current.value || "") +
+            '" placeholder="' +
+            esc(t("maskFixedPlaceholder")) +
+            '" data-input="mask-value" data-column="' +
+            esc(col.name) +
+            '">'
+          : "") +
+        "</td></tr>";
+    }
+    body +=
+      '<div class="table-wrap tool-table-wrap"><table class="data-table mask-table"><thead><tr><th>' +
+      esc(t("maskColColumn")) +
+      "</th><th>" +
+      esc(t("maskColType")) +
+      "</th><th>" +
+      esc(t("maskColRule")) +
+      "</th></tr></thead><tbody>" +
+      rows +
+      "</tbody></table></div>";
+  }
+  body += "</div>" + toolErrorBox(m.error);
+  if (m.result) {
+    const entry = (m.result.tables || [])[0] || {};
+    body +=
+      '<div class="tool-panel ' +
+      (entry.success ? "panel-ok" : "panel-err") +
+      '"><div class="tool-panel-head"><span>' +
+      esc(t("maskResultTitle")) +
+      '</span><span class="badge ' +
+      (entry.success ? "badge-ok" : "badge-err") +
+      '">' +
+      esc(entry.success ? t("histOk") : t("histError")) +
+      "</span></div>" +
+      '<div class="hint tool-result-meta">' +
+      esc(t("maskResultMeta", { rows: entry.rows || 0, updated: entry.updated || 0, ms: entry.elapsedMs || 0 })) +
+      "</div>" +
+      (entry.error ? '<div class="error-box tool-error">' + icon("err") + "<span>" + esc(entry.error) + "</span></div>" : "") +
+      "</div>";
+  }
+  return renderToolShell(body);
+}
+
+async function runMask() {
+  const m = tools.mask;
+  m.error = "";
+  if (!m.selectedTable || !m.meta) {
+    toast(t("maskSelectTable"), "error");
+    return;
+  }
+  if (!(m.meta.primaryKey && m.meta.primaryKey.length)) {
+    toast(t("maskNoPk"), "error");
+    return;
+  }
+  const rules = Object.keys(m.rules)
+    .filter((name) => m.rules[name] && m.rules[name].rule)
+    .map((name) => {
+      const item = { column: name, rule: m.rules[name].rule };
+      if (m.rules[name].rule === "fixed") item.value = m.rules[name].value === undefined ? "" : String(m.rules[name].value);
+      return item;
+    });
+  if (!rules.length) {
+    toast(t("maskNoRules"), "error");
+    return;
+  }
+  m.result = null;
+  state.busy = { kind: "load", title: t("maskBusy"), detail: t("maskBusyDetail", { table: m.selectedTable }) };
+  render();
+  try {
+    const resp = await rpc("mask/run", {
+      scope: scopePayload("source"),
+      tables: [{ table: m.selectedTable, rules }],
+    });
+    m.result = resp;
+    const entry = (resp.tables || [])[0] || {};
+    pushHistory({
+      kind: "mask",
+      connectionId: state.source.connectionId,
+      sql: t("maskHistory", { table: m.selectedTable, cols: rules.map((item) => item.column + "=" + item.rule).join(", ") }),
+      ok: !!entry.success,
+      elapsedMs: entry.elapsedMs || 0,
+      detail: t("maskResultMeta", { rows: entry.rows || 0, updated: entry.updated || 0, ms: entry.elapsedMs || 0 }),
+    });
+  } catch (err) {
+    m.error = errorText(err);
+  }
+  state.busy = null;
+  render();
+}
+
+// ---------------------------------------------------------------------------
+// tool: data dictionary
+// ---------------------------------------------------------------------------
+async function loadDictionary(force) {
+  const d = tools.dictionary;
+  const cid = state.source.connectionId;
+  const ns = state.source.namespace;
+  if (!cid || !ns) {
+    d.data = null;
+    d.error = "";
+    render();
+    return;
+  }
+  const key = cid + "|" + ns;
+  if (!force && d.data && d.key === key) {
+    render();
+    return;
+  }
+  d.busy = true;
+  d.error = "";
+  render();
+  try {
+    const data = await rpc("dictionary/data", { scope: scopePayload("source") });
+    if (state.source.connectionId === cid && state.source.namespace === ns) {
+      d.data = data;
+      d.key = key;
+    }
+  } catch (err) {
+    d.error = errorText(err);
+    d.data = null;
+  }
+  d.busy = false;
+  if (state.view === "tool" && state.tool === "dictionary") render();
+}
+
+function dictionaryMarkdown(data) {
+  const lines = [];
+  const conn = data.connection || {};
+  lines.push("# " + t("dictMdTitle"));
+  lines.push("");
+  lines.push("- " + t("dictMdScope") + ": " + (conn.name || conn.id || "") + " (" + (conn.dialect || "") + ") / " + (data.namespace || ""));
+  lines.push("- " + t("dictMdGenerated") + ": " + formatTime(Date.now()));
+  lines.push("");
+  for (const tb of data.tables || []) {
+    lines.push("## " + tb.name + " (" + tb.kind + ")");
+    lines.push("");
+    if (tb.rowCount !== null && tb.rowCount !== undefined) lines.push("- " + t("dictMdRows") + ": " + tb.rowCount);
+    if (tb.primaryKey && tb.primaryKey.length) lines.push("- " + t("dictMdColPk") + ": " + tb.primaryKey.join(", "));
+    lines.push("");
+    lines.push(
+      "| " +
+        [t("dictColOrder"), t("dictMdColColumn"), t("dictMdColType"), t("dictMdColNull"), t("dictMdColDefault"), t("dictMdColAuto"), t("dictMdColPk")].join(" | ") +
+        " |",
+    );
+    lines.push("| --- | --- | --- | --- | --- | --- | --- |");
+    (tb.columns || []).forEach((col, index) => {
+      const defaultValue = col.defaultValue === null || col.defaultValue === undefined ? "" : String(col.defaultValue);
+      lines.push(
+        "| " +
+          [
+            index + 1,
+            col.name,
+            col.dataType || "",
+            col.nullable ? "yes" : "no",
+            defaultValue.replace(/\|/g, "\\|").replace(/\r?\n/g, " "),
+            col.autoIncrement ? "yes" : "no",
+            col.primaryKey ? "yes" : "no",
+          ].join(" | ") +
+          " |",
+      );
+    });
+    lines.push("");
+    if (tb.indexes && tb.indexes.length) {
+      lines.push(t("dictMdIndexes") + ":");
+      for (const idx of tb.indexes) {
+        lines.push("- `" + idx.name + "`" + (idx.unique ? " (UNIQUE)" : "") + ": " + (idx.columns || []).join(", "));
+      }
+      lines.push("");
+    }
+  }
+  return lines.join("\n");
+}
+
+async function copyDictionary() {
+  const d = tools.dictionary;
+  if (!d.data) return;
+  try {
+    await copyTextToClipboard(dictionaryMarkdown(d.data));
+    toast(t("dictCopied"), "ok");
+  } catch (err) {
+    toast(t("copyFailed", { msg: errorText(err) }), "error");
+  }
+}
+
+function renderDictionary() {
+  const d = tools.dictionary;
+  const data = d.data;
+  const filter = (d.filter || "").trim().toLowerCase();
+  let body =
+    '<div class="tool-scope">' +
+    toolScopeCard("source", "toolSourceLabel") +
+    "</div>";
+  body +=
+    '<div class="tool-panel"><div class="tool-panel-head"><span>' +
+    esc(t("toolDictionaryTitle")) +
+    (data ? '<span class="hint"> · ' + esc(t("dictTableCount", { n: (data.tables || []).length })) + "</span>" : "") +
+    '</span><span class="tool-panel-actions"><input type="text" class="input-filter" value="' +
+    esc(d.filter) +
+    '" placeholder="' +
+    esc(t("dictFilter")) +
+    '" data-input="dictionary-filter"><button class="btn small" data-act="dictionary-refresh">' +
+    icon("refresh") +
+    esc(t("dictRefresh")) +
+    '</button><button class="btn small" data-act="dictionary-copy"' +
+    (data ? "" : " disabled") +
+    ">" +
+    icon("copy") +
+    esc(t("dictCopy")) +
+    "</button></span></div>";
+  if (data) {
+    const conn = data.connection || {};
+    body +=
+      '<div class="tool-chips"><span class="tool-chip"><span class="tool-chip-label">' +
+      esc(t("toolScopeConn")) +
+      '</span><span class="tool-chip-value">' +
+      esc(conn.name || conn.id || "—") +
+      '</span></span><span class="tool-chip"><span class="tool-chip-label">' +
+      esc(t("toolScopeNamespace")) +
+      '</span><span class="tool-chip-value">' +
+      esc(data.namespace || "—") +
+      '</span></span><span class="tool-chip"><span class="tool-chip-label">' +
+      esc(t("toolServerVersion")) +
+      '</span><span class="tool-chip-value">' +
+      esc((conn.serverVersion || "—") + " · " + dialectLabel(conn.dialect)) +
+      "</span></span></div>";
+  }
+  body += "</div>" + toolErrorBox(d.error);
+  if (d.busy && !data) {
+    body += '<div class="tool-panel"><div class="hint tool-empty-line">' + esc(t("dictBusy")) + "</div></div>";
+  } else if (data) {
+    if (data.truncated) {
+      body += '<div class="error-box tool-error">' + icon("warn") + "<span>" + esc(t("dictTableCount", { n: 200 })) + "</span></div>";
+    }
+    const tables = data.tables || [];
+    if (!tables.length) {
+      body += '<div class="tool-empty tool-empty-line">' + esc(t("dictNoData")) + "</div>";
+    } else {
+      let visibleCount = 0;
+      body += tables
+        .map((tb) => {
+          const show = !filter || tb.name.toLowerCase().includes(filter);
+          if (show) visibleCount += 1;
+          const indexes = tb.indexes || [];
+          const pk = tb.primaryKey || [];
+          const cols = tb.columns || [];
+          const rows = cols
+            .map(
+              (col, index) =>
+                "<tr><td class=\"num-col\">" +
+                (index + 1) +
+                '</td><td><span class="mono">' +
+                esc(col.name) +
+                "</span></td><td class=\"mono\">" +
+                esc(col.dataType || "") +
+                "</td><td>" +
+                esc(col.nullable ? t("dictYes") : t("dictNo")) +
+                "</td><td class=\"mono\">" +
+                esc(col.defaultValue === null || col.defaultValue === undefined ? "—" : String(col.defaultValue)) +
+                "</td><td>" +
+                esc(col.autoIncrement ? t("dictYes") : "—") +
+                "</td><td>" +
+                (col.primaryKey ? '<span class="badge badge-pk">' + esc(t("dictYes")) + "</span>" : "—") +
+                "</td></tr>",
+            )
+            .join("");
+          const indexHtml = indexes.length
+            ? indexes
+                .map(
+                  (idx) =>
+                    '<span class="dict-index"><code class="mono">' +
+                    esc(idx.name) +
+                    "</code>" +
+                    (idx.unique ? '<span class="badge badge-pk">UNIQUE</span>' : "") +
+                    " (" +
+                    esc((idx.columns || []).join(", ")) +
+                    ")</span>",
+                )
+                .join("")
+            : '<span class="muted">' + esc(t("dictNoIndexes")) + "</span>";
+          return (
+            '<div class="tool-panel dict-table" data-dict-table="' +
+            esc(tb.name) +
+            '"' +
+            (show ? "" : ' style="display:none"') +
+            '><div class="dict-head"><span class="dict-name mono">' +
+            esc(tb.name) +
+            '</span><span class="badge badge-view">' +
+            esc(tb.kind === "view" ? t("searchKindView") : t("searchKindTable")) +
+            '</span><span class="badge badge-soft">' +
+            esc(tb.rowCount === null || tb.rowCount === undefined ? t("dictRowsUnknown") : t("dictRows", { n: tb.rowCount })) +
+            '</span><span class="badge badge-soft">' +
+            esc(t("dictColumns")) +
+            " · " +
+            cols.length +
+            '</span><span class="badge badge-pk">' +
+            (pk.length ? esc(t("dictPkLabel") + ": " + pk.join(", ")) : esc(t("dictNoPk"))) +
+            "</span></div>" +
+            '<div class="table-wrap tool-table-wrap"><table class="data-table"><thead><tr><th class="num-col">' +
+            esc(t("dictColOrder")) +
+            "</th><th>" +
+            esc(t("dictColName")) +
+            "</th><th>" +
+            esc(t("dictColType")) +
+            "</th><th>" +
+            esc(t("dictColNull")) +
+            "</th><th>" +
+            esc(t("dictColDefault")) +
+            "</th><th>" +
+            esc(t("dictColAuto")) +
+            "</th><th>" +
+            esc(t("dictColPk")) +
+            "</th></tr></thead><tbody>" +
+            rows +
+            '</tbody></table></div><div class="dict-indexes"><span class="dict-indexes-label">' +
+            esc(t("dictIndexes")) +
+            ":</span>" +
+            indexHtml +
+            "</div></div>"
+          );
+        })
+        .join("");
+      body += '<div class="hint tool-empty-line" id="dict-filter-empty"' + (visibleCount ? ' style="display:none"' : "") + ">" + esc(t("dictEmpty")) + "</div>";
+    }
+  }
+  return renderToolShell(body);
+}
+
+function applyDictFilterDom() {
+  const filter = (tools.dictionary.filter || "").trim().toLowerCase();
+  let visible = 0;
+  document.querySelectorAll("[data-dict-table]").forEach((el) => {
+    const name = el.dataset.dictTable || "";
+    const show = !filter || name.toLowerCase().includes(filter);
+    el.style.display = show ? "" : "none";
+    if (show) visible += 1;
+  });
+  const empty = document.getElementById("dict-filter-empty");
+  if (empty) empty.style.display = visible ? "none" : "";
+}
+
+// ---------------------------------------------------------------------------
+// tool: server monitor
+// ---------------------------------------------------------------------------
+function metricLabel(metric) {
+  const key = "monMetric_" + metric.key;
+  const text = t(key);
+  if (text !== key) return text;
+  return metric.label || metric.key;
+}
+
+function formatMetric(metric) {
+  const value = metric.value;
+  if (value === null || value === undefined || value === "") return "—";
+  const text = String(value);
+  const numeric = Number(text);
+  if (metric.key === "db_size" && isFinite(numeric)) return humanBytes(numeric);
+  if ((metric.key === "Bytes_received" || metric.key === "Bytes_sent") && isFinite(numeric)) {
+    return humanBytes(numeric) + " (" + text + ")";
+  }
+  return text;
+}
+
+async function loadMonitor(silent) {
+  const m = tools.monitor;
+  const cid = state.source.connectionId;
+  if (!cid) {
+    m.data = null;
+    m.error = "";
+    if (!silent) render();
+    return;
+  }
+  if (m.busy && silent) return;
+  m.busy = true;
+  if (!silent) {
+    m.error = "";
+    render();
+  }
+  try {
+    const data = await rpc("monitor/stats", { connectionId: cid });
+    if (state.source.connectionId === cid) {
+      m.data = data;
+      m.error = "";
+      m.updatedAt = Date.now();
+    }
+  } catch (err) {
+    if (!silent) m.error = errorText(err);
+  }
+  m.busy = false;
+  if (state.view === "tool" && state.tool === "monitor") render();
+}
+
+function renderMonitor() {
+  const m = tools.monitor;
+  const data = m.data;
+  const conn = state.source.connectionId ? selectedConn(state.source.connectionId) : null;
+  let body =
+    '<div class="tool-scope">' +
+    toolScopeCard("source", "toolScopeConn", { noNamespace: true }) +
+    "</div>";
+  body +=
+    '<div class="tool-panel"><div class="tool-panel-head"><span>' +
+    esc(t("monMetrics")) +
+    (data
+      ? '<span class="hint"> · ' +
+        esc((data.connection && data.connection.name ? data.connection.name + " · " : "") + (data.serverVersion || data.dialect || "")) +
+        "</span>"
+      : "") +
+    '</span><span class="tool-panel-actions"><label class="check"><input type="checkbox" data-change="monitor-auto"' +
+    (m.auto ? " checked" : "") +
+    ">" +
+    esc(t("monAuto")) +
+    '</label><button class="btn small" data-act="monitor-refresh"' +
+    (conn ? "" : " disabled") +
+    ">" +
+    icon("refresh") +
+    esc(t("monRefresh")) +
+    "</button></span></div>";
+  if (m.error) {
+    body += toolErrorBox(m.error);
+  } else if (!conn) {
+    body += '<div class="hint tool-empty-line">' + esc(t("monEmpty")) + "</div>";
+  } else if (!data) {
+    body += '<div class="hint tool-empty-line">' + esc(t("monBusy")) + "</div>";
+  } else {
+    if (m.updatedAt) {
+      body += '<div class="hint tool-hint">' + esc(t("monUpdated", { time: formatTime(m.updatedAt) })) + "</div>";
+    }
+    const metrics = data.metrics || [];
+    if (!metrics.length) {
+      body += '<div class="hint tool-empty-line">' + esc(t("monEmpty")) + "</div>";
+    } else {
+      body +=
+        '<div class="metric-grid">' +
+        metrics
+          .map(
+            (metric) =>
+              '<div class="metric-card"><div class="metric-label">' +
+              esc(metricLabel(metric)) +
+              '</div><div class="metric-value" title="' +
+              esc(String(metric.value === null || metric.value === undefined ? "" : metric.value)) +
+              '">' +
+              esc(formatMetric(metric)) +
+              "</div></div>",
+          )
+          .join("") +
+        "</div>";
+    }
+  }
+  body += "</div>";
+  return renderToolShell(body);
+}
+
+// ---------------------------------------------------------------------------
+// tool: find in database / schema
+// ---------------------------------------------------------------------------
+function renderSearchResults() {
+  const s = tools.search;
+  if (s.error) return toolErrorBox(s.error);
+  if (!s.searched || !s.data) return "";
+  const results = s.data.results || [];
+  if (!results.length) {
+    return '<div class="tool-panel"><div class="hint tool-empty-line">' + esc(t("searchNoResults")) + "</div></div>";
+  }
+  const rows = results
+    .map((item) => {
+      const kindKey = item.objectType === "column" ? "searchKindColumn" : item.objectType === "view" ? "searchKindView" : "searchKindTable";
+      return (
+        '<tr><td><span class="badge badge-' +
+        (item.objectType === "column" ? "pk" : "view") +
+        '">' +
+        esc(t(kindKey)) +
+        '</span></td><td><span class="mono">' +
+        esc(item.name) +
+        '</span></td><td class="mono">' +
+        esc(item.objectType === "column" ? item.table || "" : "—") +
+        '</td><td class="mono">' +
+        esc(item.objectType === "column" ? item.dataType || "" : "—") +
+        "</td></tr>"
+      );
+    })
+    .join("");
+  return (
+    '<div class="tool-panel"><div class="tool-panel-head"><span>' +
+    esc(t("searchSummary", { keyword: s.data.keyword || s.keyword, total: s.data.total === undefined ? results.length : s.data.total })) +
+    '</span></div><div class="table-wrap tool-table-wrap"><table class="data-table"><thead><tr><th>' +
+    esc(t("searchColKind")) +
+    "</th><th>" +
+    esc(t("searchColName")) +
+    "</th><th>" +
+    esc(t("searchColTable")) +
+    "</th><th>" +
+    esc(t("searchColType")) +
+    "</th></tr></thead><tbody>" +
+    rows +
+    "</tbody></table></div></div>"
+  );
+}
+
+function renderSearch() {
+  const s = tools.search;
+  const conn = selectedConn(state.source.connectionId);
+  let body =
+    '<div class="tool-scope">' +
+    toolScopeCard("source", "toolSourceLabel") +
+    '<div class="tool-scope-item"><div class="tool-scope-label">' +
+    esc(t("searchRun")) +
+    '</div><div class="tool-scope-controls"><input type="text" class="input-search" value="' +
+    esc(s.keyword) +
+    '" placeholder="' +
+    esc(t("searchKeywordPlaceholder")) +
+    '" data-input="search-keyword"><button class="btn primary" data-act="search-run"' +
+    (conn ? "" : " disabled") +
+    ">" +
+    toolIcon("search") +
+    esc(t("searchRun")) +
+    '</button></div><div class="tool-options-inline"><label class="check"><input type="checkbox" data-change="search-scope" data-scope="table"' +
+    (s.scopes.table ? " checked" : "") +
+    ">" +
+    esc(t("searchScopeTables")) +
+    '</label><label class="check"><input type="checkbox" data-change="search-scope" data-scope="view"' +
+    (s.scopes.view ? " checked" : "") +
+    ">" +
+    esc(t("searchScopeViews")) +
+    '</label><label class="check"><input type="checkbox" data-change="search-scope" data-scope="column"' +
+    (s.scopes.column ? " checked" : "") +
+    ">" +
+    esc(t("searchScopeColumns")) +
+    "</label></div></div></div>";
+  body += renderSearchResults();
+  return renderToolShell(body);
+}
+
+async function runSearch() {
+  const s = tools.search;
+  const keyword = (s.keyword || "").trim();
+  if (!keyword) {
+    toast(t("searchEmptyKeyword"), "error");
+    return;
+  }
+  const scopes = ["table", "view", "column"].filter((key) => s.scopes[key]);
+  if (!scopes.length) {
+    toast(t("searchNoScopes"), "error");
+    return;
+  }
+  if (!state.source.connectionId) {
+    toast(t("toolNeedConn"), "error");
+    return;
+  }
+  s.error = "";
+  s.data = null;
+  s.searched = false;
+  state.busy = { kind: "load", title: t("searchBusy"), detail: t("progressWait") };
+  render();
+  try {
+    s.data = await rpc("search/objects", { scope: scopePayload("source"), keyword, scopes });
+    s.searched = true;
+  } catch (err) {
+    s.error = errorText(err);
+  }
+  state.busy = null;
+  render();
+}
+
+// ---------------------------------------------------------------------------
+// tool: history log
+// ---------------------------------------------------------------------------
+function historyKindLabel(kind) {
+  switch (kind) {
+    case "transfer":
+      return t("histKindTransfer");
+    case "generate":
+      return t("histKindGenerate");
+    case "mask":
+      return t("histKindMask");
+    default:
+      return t("histKindSql");
+  }
+}
+
+function renderHistory() {
+  const filter = (tools.historyFilter || "").trim().toLowerCase();
+  const items = tools.historyLog;
+  let body = "";
+  const matches = items.map((item) => {
+    const haystack = [item.sql, item.detail, connectionName(item.connectionId), historyKindLabel(item.kind)].join(" ").toLowerCase();
+    return { item, show: !filter || haystack.includes(filter) };
+  });
+  const visible = matches.filter((entry) => entry.show).length;
+  const rows = matches
+    .map(({ item, show }) => {
+      return (
+        '<tr data-hist-row' +
+        (show ? "" : ' style="display:none"') +
+        '><td class="nowrap">' +
+        esc(formatTime(item.time)) +
+        '</td><td><span class="badge badge-soft">' +
+        esc(historyKindLabel(item.kind)) +
+        '</span></td><td class="nowrap">' +
+        esc(connectionName(item.connectionId)) +
+        '</td><td><code class="mono hist-sql">' +
+        esc(item.sql) +
+        (item.detail ? '<span class="hist-detail"> — ' + esc(item.detail) + "</span>" : "") +
+        '</code></td><td><span class="badge ' +
+        (item.ok ? "badge-ok" : "badge-err") +
+        '">' +
+        esc(item.ok ? t("histOk") : t("histError")) +
+        '</span></td><td class="num-col nowrap">' +
+        esc((item.elapsedMs || 0) + " ms") +
+        "</td></tr>"
+      );
+    })
+    .join("");
+  body +=
+    '<div class="tool-panel"><div class="tool-panel-head"><span>' +
+    esc(t("toolHistoryTitle")) +
+    '</span><span class="tool-panel-actions"><input type="text" class="input-filter" value="' +
+    esc(tools.historyFilter) +
+    '" placeholder="' +
+    esc(t("histFilter")) +
+    '" data-input="history-filter"><button class="btn small" data-act="history-clear"' +
+    (items.length ? "" : " disabled") +
+    ">" +
+    icon("trash") +
+    esc(t("histClear")) +
+    "</button></span></div>";
+  if (!items.length) {
+    body += '<div class="hint tool-empty-line">' + esc(t("histEmpty")) + "</div>";
+  } else {
+    body +=
+      '<div class="table-wrap tool-table-wrap"><table class="data-table"><thead><tr><th>' +
+      esc(t("histColTime")) +
+      "</th><th>" +
+      esc(t("histColKind")) +
+      "</th><th>" +
+      esc(t("histColConnection")) +
+      "</th><th>" +
+      esc(t("histColDetail")) +
+      "</th><th>" +
+      esc(t("histColStatus")) +
+      "</th><th>" +
+      esc(t("histColElapsed")) +
+      "</th></tr></thead><tbody>" +
+      rows +
+      "</tbody></table></div>" +
+      '<div class="hint tool-empty-line" id="hist-filter-empty"' +
+      (visible ? ' style="display:none"' : "") +
+      ">" +
+      esc(t("histEmpty")) +
+      "</div>";
+  }
+  body += "</div>";
+  return renderToolShell(body);
+}
+
+function applyHistoryFilterDom() {
+  const filter = (tools.historyFilter || "").trim().toLowerCase();
+  let visible = 0;
+  document.querySelectorAll("[data-hist-row]").forEach((el) => {
+    const text = el.textContent.toLowerCase();
+    const show = !filter || text.includes(filter);
+    el.style.display = show ? "" : "none";
+    if (show) visible += 1;
+  });
+  const empty = document.getElementById("hist-filter-empty");
+  if (empty) empty.style.display = visible ? "none" : "";
+}
+
+// ---------------------------------------------------------------------------
+// view renderer + event delegation
+// ---------------------------------------------------------------------------
+function renderToolView() {
+  switch (state.tool) {
+    case "console":
+      return renderConsole();
+    case "transfer":
+      return renderTransfer();
+    case "generate":
+      return renderGenerate();
+    case "mask":
+      return renderMask();
+    case "dictionary":
+      return renderDictionary();
+    case "monitor":
+      return renderMonitor();
+    case "search":
+      return renderSearch();
+    case "history":
+      return renderHistory();
+    default:
+      return renderHome();
+  }
+}
+
+async function handleToolAct(act, el, event) {
+  switch (act) {
+    case "open-tool":
+      await openTool(el.dataset.tool);
+      return true;
+    case "console-run":
+      await runConsole();
+      return true;
+    case "console-clear":
+      tools.console.sql = "";
+      tools.console.result = null;
+      tools.console.error = "";
+      render();
+      return true;
+    case "console-use-history": {
+      const id = Number(el.dataset.id);
+      const item = tools.historyLog.find((entry) => entry.id === id);
+      if (item) {
+        tools.console.sql = item.sql;
+        render();
+        const editor = document.getElementById("tool-sql-editor");
+        if (editor) editor.focus();
+      }
+      return true;
+    }
+    case "transfer-select-all": {
+      const on = el.dataset.on === "1";
+      const tf = tools.transfer;
+      (state.source.tables || []).forEach((tb) => {
+        if (tb.kind === "table") tf.selected[tb.name] = on;
+      });
+      dropTransferPlan();
+      tf.result = null;
+      render();
+      return true;
+    }
+    case "transfer-compare":
+    case "transfer-recompare":
+      await runTransferCompare();
+      return true;
+    case "transfer-execute":
+      await runTransferExecute();
+      return true;
+    case "generate-select-all": {
+      const on = el.dataset.on === "1";
+      const g = tools.generate;
+      (state.source.tables || []).forEach((tb) => {
+        if (tb.kind === "table") g.selected[tb.name] = on;
+      });
+      g.result = null;
+      render();
+      return true;
+    }
+    case "generate-run":
+      await runGenerate();
+      return true;
+    case "mask-run":
+      await runMask();
+      return true;
+    case "dictionary-refresh":
+      await loadDictionary(true);
+      return true;
+    case "dictionary-copy":
+      await copyDictionary();
+      return true;
+    case "monitor-refresh":
+      await loadMonitor(false);
+      return true;
+    case "search-run":
+      await runSearch();
+      return true;
+    case "history-clear":
+      tools.historyLog = [];
+      render();
+      return true;
+    default:
+      return false;
+  }
+}
+
+async function handleToolChange(el, event) {
+  const kind = el.dataset.change;
+  switch (kind) {
+    case "tool-conn":
+      await onToolConnChange(el.dataset.side, el.value);
+      return true;
+    case "tool-ns":
+      await onToolNsChange(el.dataset.side, el.value);
+      return true;
+    case "transfer-mode": {
+      const tf = tools.transfer;
+      tf.mode = el.value === "replace" ? "replace" : "append";
+      dropTransferPlan();
+      tf.result = null;
+      tf.error = "";
+      render();
+      return true;
+    }
+    case "transfer-table": {
+      const tf = tools.transfer;
+      tf.selected[el.dataset.name] = !!el.checked;
+      dropTransferPlan();
+      tf.result = null;
+      tf.error = "";
+      render();
+      return true;
+    }
+    case "generate-table": {
+      const g = tools.generate;
+      g.selected[el.dataset.name] = !!el.checked;
+      g.result = null;
+      render();
+      return true;
+    }
+    case "generate-rows": {
+      const g = tools.generate;
+      g.rowsByTable[el.dataset.name] = clampRows(el.value);
+      el.value = g.rowsByTable[el.dataset.name];
+      return true;
+    }
+    case "gen-rows-all": {
+      const g = tools.generate;
+      g.rowsAll = clampRows(el.value);
+      (state.source.tables || []).forEach((tb) => {
+        if (tb.kind === "table") g.rowsByTable[tb.name] = g.rowsAll;
+      });
+      el.value = g.rowsAll;
+      render();
+      return true;
+    }
+    case "mask-table": {
+      const m = tools.mask;
+      m.selectedTable = el.value;
+      await loadMaskMeta();
+      return true;
+    }
+    case "mask-rule": {
+      const m = tools.mask;
+      const column = el.dataset.column;
+      const previous = m.rules[column] || { rule: "", value: "" };
+      m.rules[column] = { rule: el.value, value: previous.value || "" };
+      m.result = null;
+      render();
+      return true;
+    }
+    case "monitor-auto": {
+      tools.monitor.auto = !!el.checked;
+      if (tools.monitor.auto) startMonitorTimer();
+      else stopMonitorTimer();
+      render();
+      return true;
+    }
+    case "search-scope": {
+      const s = tools.search;
+      s.scopes[el.dataset.scope] = !!el.checked;
+      return true;
+    }
+    default:
+      return false;
+  }
+}
+
+function handleToolInput(el) {
+  const kind = el.dataset.input;
+  if (kind === "console-sql") {
+    tools.console.sql = el.value;
+    return true;
+  }
+  if (kind === "gen-prefix") {
+    tools.generate.prefix = el.value;
+    return true;
+  }
+  if (kind === "mask-value") {
+    const m = tools.mask;
+    const column = el.dataset.column;
+    const current = m.rules[column] || { rule: "", value: "" };
+    current.value = el.value;
+    m.rules[column] = current;
+    return true;
+  }
+  if (kind === "search-keyword") {
+    tools.search.keyword = el.value;
+    return true;
+  }
+  if (kind === "dictionary-filter") {
+    tools.dictionary.filter = el.value;
+    applyDictFilterDom();
+    return true;
+  }
+  if (kind === "history-filter") {
+    tools.historyFilter = el.value;
+    applyHistoryFilterDom();
+    return true;
+  }
+  return false;
+}
+
+function onToolProgress(params) {
+  if (!params || params.kind !== "transfer-execute") return false;
+  const b = state.busy;
+  if (!b || b.kind !== "execute") return true;
+  b.done = params.done !== undefined ? params.done : b.done;
+  b.total = params.total !== undefined ? params.total : b.total;
+  if (params.table) b.table = params.table;
+  patchBusy();
+  return true;
+}
+
+document.addEventListener("keydown", (event) => {
+  const el = event.target;
+  if (!el || !el.dataset) return;
+  if (el.dataset.input === "console-sql" && event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+    event.preventDefault();
+    if (!state.busy && state.view === "tool" && state.tool === "console") runConsole();
+  } else if (el.dataset.input === "search-keyword" && event.key === "Enter") {
+    event.preventDefault();
+    if (!state.busy && state.view === "tool" && state.tool === "search") runSearch();
+  }
+});
+
 // DBX Data Sync workbench UI (Navicat-style Data Sync & Structure Sync wizards).
 // Host bridge: window.dbxPlugin (ready / locale / invoke / onEvent / copy).
 
@@ -2374,6 +5540,7 @@ const ICON_PATHS = {
   ok: '<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',
   home: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',
   table: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M3 15h18"/><path d="M9 4v16"/>',
+  trash: '<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6"/><path d="M14 11v6"/>',
 };
 
 function icon(name) {
@@ -2406,7 +5573,8 @@ const state = {
   fatal: "",
   locale: "zh",
   lang: "zh",
-  view: "home", // home | wizard
+  view: "home", // home | wizard | tool
+  tool: "",
   mode: "data", // data | structure
   step: 1,
   connections: [],
@@ -2672,6 +5840,15 @@ async function refreshConnections(manual) {
   if (state.view === "wizard") {
     await Promise.all([ensureConnInfoForSide("source"), ensureConnInfoForSide("target")]);
     await Promise.all([ensureNamespaces("source"), ensureNamespaces("target")]);
+  } else if (state.view === "tool" && typeof toolScopeReady === "function") {
+    await ensureConnInfoForSide("source");
+    await ensureNamespaces("source");
+    if (state.tool === "transfer") {
+      await ensureConnInfoForSide("target");
+      await ensureNamespaces("target");
+    }
+    if (state.view === "tool") await toolScopeReady();
+    render();
   }
 }
 
@@ -2815,6 +5992,7 @@ async function loadSideTables(side) {
 // ---------------------------------------------------------------------------
 function goHome() {
   if (state.busy) return;
+  if (typeof leaveTool === "function") leaveTool();
   dropBatchesSilently();
   state.view = "home";
   state.modal = null;
@@ -2826,6 +6004,7 @@ function goHome() {
 }
 async function startTool(mode) {
   if (state.busy) return;
+  if (typeof leaveTool === "function") leaveTool();
   dropBatchesSilently();
   state.view = "wizard";
   state.mode = mode === "structure" ? "structure" : "data";
@@ -3936,6 +7115,13 @@ function renderHome() {
     icon("arrow") +
     "</button></div>" +
     "</div>" +
+    '<div class="tool-section"><div class="tool-section-head"><h2>' +
+    esc(t("toolSectionTitle")) +
+    '</h2><span class="hint">' +
+    esc(t("toolSectionHint")) +
+    '</span></div><div class="tool-mini-grid">' +
+    (typeof renderToolCards === "function" ? renderToolCards() : "") +
+    "</div></div>" +
     '<div class="home-foot">' +
     esc(t("homeHint")) +
     "</div>" +
@@ -5643,6 +8829,13 @@ function render() {
     renderToasts();
     return;
   }
+  if (state.view === "tool") {
+    html += renderToolView();
+    modalRoot.innerHTML = renderBusy();
+    app.innerHTML = html;
+    renderToasts();
+    return;
+  }
   const s = state.source;
   const g = state.target;
   const scopeText =
@@ -5703,6 +8896,10 @@ function render() {
 async function handleAct(el, event) {
   const act = el.dataset.act;
   if (state.busy && !["backdrop"].includes(act)) return;
+  if (typeof handleToolAct === "function") {
+    const handled = await handleToolAct(act, el, event);
+    if (handled) return;
+  }
   switch (act) {
     case "refresh":
       await refreshConnections(true);
@@ -5817,6 +9014,10 @@ async function handleAct(el, event) {
 
 async function handleChange(el) {
   const kind = el.dataset.change;
+  if (state.view === "tool" && typeof handleToolChange === "function") {
+    const handled = await handleToolChange(el);
+    if (handled) return;
+  }
   switch (kind) {
     case "side-conn":
       await onConnectionChange(el.dataset.side, el.value);
@@ -5936,6 +9137,7 @@ async function handleChange(el) {
 }
 function handleInput(el) {
   const kind = el.dataset.input;
+  if (state.view === "tool" && typeof handleToolInput === "function" && handleToolInput(el)) return;
   if (kind === "pair-condition") {
     const pair = state.pairs[Number(el.dataset.index)];
     if (!pair) return;
@@ -5945,6 +9147,7 @@ function handleInput(el) {
 }
 
 function onProgress(params) {
+  if (typeof onToolProgress === "function" && onToolProgress(params)) return;
   const b = state.busy;
   if (!b || !params) return;
   const kind = params.kind;

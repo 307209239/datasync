@@ -9,9 +9,15 @@ const src = join(root, "ui-src");
 
 const css = readFileSync(join(src, "style.css"), "utf8").trim();
 const i18n = readFileSync(join(src, "i18n.js"), "utf8").trim();
+const tools = readFileSync(join(src, "tools.js"), "utf8").trim();
 const app = readFileSync(join(src, "app.js"), "utf8").trim();
 
-for (const [name, text] of [["style.css", css], ["i18n.js", i18n], ["app.js", app]]) {
+for (const [name, text] of [
+  ["style.css", css],
+  ["i18n.js", i18n],
+  ["tools.js", tools],
+  ["app.js", app],
+]) {
   if (/<\/script/i.test(text) || /<\/style/i.test(text)) {
     throw new Error(`${name} contains a closing </script> or </style> tag; refusing to inline`);
   }
@@ -33,6 +39,8 @@ ${css}
     <div id="toast-root"></div>
     <script>
 ${i18n}
+
+${tools}
 
 ${app}
     </script>

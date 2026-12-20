@@ -23,8 +23,8 @@ use serde_json::Value as Json;
 
 use crate::dialect::Dialect;
 use crate::diff::{compare, Action, ColumnPairInfo, CompareData, Counts, DiffResult};
-use crate::driver::{ColumnMeta, ConnSpec, Session, TableMeta};
-use crate::value::CompareRules;
+use crate::driver::{ColumnMeta, ConnSpec, Session, StructureColumn, TableItem, TableMeta};
+use crate::value::{Cell, CompareRules};
 
 const PLUGIN_ID: &str = "com.dbxsync.datasync";
 const MAX_DIFFS: usize = 64;
@@ -35,6 +35,11 @@ const MAX_STRUCT_BATCHES: usize = 8;
 const DEFAULT_MAX_ROWS: usize = 100_000;
 const HARD_MAX_ROWS: usize = 1_000_000;
 const MAX_REPORTED_ERRORS: usize = 100;
+const MAX_TRANSFER_ENTRIES: usize = 100;
+const MAX_TRANSFER_BATCHES: usize = 8;
+const TRANSFER_ROW_LIMIT: usize = 1_000_000;
+const INSERT_BATCH_ROWS: usize = 200;
+const MAX_MASK_ROWS: usize = 200_000;
 
 #[derive(Default)]
 struct DiffStore {
@@ -144,12 +149,147 @@ impl StructureBatchStore {
     }
 }
 
+struct TransferEntry {
+    index: usize,
+    requested_name: String,
+    source_connection_id: String,
+    target_connection_id: String,
+    source_ns: String,
+    target_ns: String,
+    source_label: String,
+    target_label: String,
+    source_meta: Vec<ColumnMeta>,
+    source_positions: Vec<usize>,
+    columns: Vec<String>,
+    target_types: Vec<String>,
+    skipped_columns: Vec<String>,
+    create: bool,
+    create_ddl: Vec<String>,
+    mode: String,
+    row_count: Option<u64>,
+    warnings: Vec<String>,
+    error: Option<String>,
+    executed: bool,
+    elapsed_ms: u64,
+    rows_copied: u64,
+}
+
+struct TransferBatch {
+    entries: Vec<TransferEntry>,
+}
+
+#[derive(Default)]
+struct TransferBatchStore {
+    map: HashMap<String, Arc<Mutex<TransferBatch>>>,
+    order: VecDeque<String>,
+}
+
+impl TransferBatchStore {
+    fn insert(&mut self, id: String, batch: Arc<Mutex<TransferBatch>>) {
+        while self.order.len() >= MAX_TRANSFER_BATCHES {
+            if let Some(oldest) = self.order.pop_front() {
+                self.map.remove(&oldest);
+            }
+        }
+        self.order.push_back(id.clone());
+        self.map.insert(id, batch);
+    }
+
+    fn get(&self, id: &str) -> Option<Arc<Mutex<TransferBatch>>> {
+        self.map.get(id).cloned()
+    }
+
+    fn remove(&mut self, id: &str) -> Option<Arc<Mutex<TransferBatch>>> {
+        self.order.retain(|item| item != id);
+        self.map.remove(id)
+    }
+}
+
+fn norm_type(data_type: &str) -> String {
+    data_type
+        .trim()
+        .to_ascii_lowercase()
+        .split('(')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_string()
+}
+
+fn insert_batch_sql(
+    dialect: Dialect,
+    ns: &str,
+    table: &str,
+    columns: &[String],
+    types: &[String],
+    rows: &[Vec<Cell>],
+) -> String {
+    let cols: Vec<String> = columns.iter().map(|column| dialect.quote_ident(column)).collect();
+    let mut values: Vec<String> = Vec::with_capacity(rows.len());
+    for row in rows {
+        let cells: Vec<String> = row
+            .iter()
+            .enumerate()
+            .map(|(index, cell)| {
+                sqlgen::literal_for_column(
+                    dialect,
+                    types.get(index).map(String::as_str).unwrap_or("text"),
+                    cell,
+                )
+            })
+            .collect();
+        values.push(format!("({})", cells.join(", ")));
+    }
+    format!(
+        "INSERT INTO {} ({}) VALUES\n  {};",
+        dialect.qualified(Some(ns), table),
+        cols.join(", "),
+        values.join(",\n  ")
+    )
+}
+
+fn transfer_entry_json(entry: &TransferEntry) -> Json {
+    json!({
+        "index": entry.index,
+        "name": entry.requested_name,
+        "status": if entry.error.is_some() { "error" } else { "ok" },
+        "error": entry.error,
+        "sourceLabel": entry.source_label,
+        "targetLabel": entry.target_label,
+        "create": entry.create,
+        "mode": entry.mode,
+        "columns": entry.columns,
+        "skippedColumns": entry.skipped_columns,
+        "rowCount": entry.row_count,
+        "warnings": entry.warnings,
+        "ddl": entry.create_ddl,
+        "executed": entry.executed,
+        "rowsCopied": entry.rows_copied,
+        "elapsedMs": entry.elapsed_ms,
+    })
+}
+
+fn execution_error(outcome: &crate::driver::ExecOutcome) -> Option<String> {
+    if outcome.failed > 0 || outcome.rolled_back {
+        Some(
+            outcome
+                .errors
+                .first()
+                .map(|error| error.message.clone())
+                .unwrap_or_else(|| "Statement execution failed".to_string()),
+        )
+    } else {
+        None
+    }
+}
+
 #[derive(Default)]
 struct Plugin {
     sessions: Mutex<HashMap<String, Arc<Session>>>,
     diffs: Mutex<DiffStore>,
     batches: Mutex<BatchStore>,
     structure_batches: Mutex<StructureBatchStore>,
+    transfer_batches: Mutex<TransferBatchStore>,
     seq: AtomicU64,
 }
 
@@ -1955,6 +2095,1295 @@ impl Plugin {
         store.remove(&diff_id);
         Ok(json!({ "discarded": true }))
     }
+    fn transfer_batch(&self, batch_id: &str) -> Result<Arc<Mutex<TransferBatch>>, PluginError> {
+        let batches = self
+            .transfer_batches
+            .lock()
+            .map_err(|_| failed("Transfer batch store is poisoned"))?;
+        batches
+            .get(batch_id)
+            .ok_or_else(|| failed("The transfer plan has expired. Please compare the tables again."))
+    }
+
+    fn handle_query_execute(&self, params: &Json) -> Result<Json, PluginError> {
+        let connection_id = required_str(params, "connectionId")?;
+        let sql = required_str(params, "sql")?;
+        let max_rows = params
+            .get("maxRows")
+            .and_then(Json::as_u64)
+            .unwrap_or(500)
+            .clamp(1, 5000) as usize;
+        let session = self.require_session(&connection_id)?;
+        let started = Instant::now();
+        let result = session.run_query(&sql, max_rows).map_err(failed)?;
+        let rows: Vec<Vec<Json>> = result
+            .rows
+            .iter()
+            .map(|row| row.iter().map(|cell| cell.to_json()).collect())
+            .collect();
+        Ok(json!({
+            "connectionId": connection_id,
+            "columns": result.columns,
+            "rows": rows,
+            "rowCount": result.rows.len(),
+            "affectedRows": result.affected,
+            "elapsedMs": started.elapsed().as_millis() as u64,
+        }))
+    }
+
+    fn handle_transfer_compare(&self, params: &Json) -> Result<Json, PluginError> {
+        let (source_connection_id, source_ns_raw) = parse_scope(params.get("source"), "source")?;
+        let (target_connection_id, target_ns_raw) = parse_scope(params.get("target"), "target")?;
+        let list = params
+            .get("tables")
+            .and_then(Json::as_array)
+            .ok_or_else(|| bad_request("'tables' must be an array of table names"))?;
+        if list.is_empty() {
+            return Err(bad_request("Select at least one table to transfer"));
+        }
+        if list.len() > MAX_TRANSFER_ENTRIES {
+            return Err(bad_request(format!(
+                "Too many tables selected (maximum {MAX_TRANSFER_ENTRIES})"
+            )));
+        }
+        let mode = match params.get("mode").and_then(Json::as_str).unwrap_or("append") {
+            "replace" => "replace",
+            _ => "append",
+        };
+        let mut names: Vec<String> = Vec::new();
+        let mut seen = HashSet::new();
+        for value in list {
+            let name = value
+                .as_str()
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .ok_or_else(|| bad_request("Table name must be a non-empty string"))?;
+            if !seen.insert(name.to_ascii_lowercase()) {
+                return Err(bad_request(format!("Duplicate table in selection: {name}")));
+            }
+            names.push(name.to_string());
+        }
+        let source = self.require_session(&source_connection_id)?;
+        let target = self.require_session(&target_connection_id)?;
+        let src_ns = source.effective_namespace(&source_ns_raw).map_err(failed)?;
+        let tgt_ns = target.effective_namespace(&target_ns_raw).map_err(failed)?;
+        let source_tables = source.list_tables(&src_ns).map_err(failed)?;
+        let target_tables: HashMap<String, TableItem> = target
+            .list_tables(&tgt_ns)
+            .map_err(failed)?
+            .into_iter()
+            .map(|item| (item.name.to_ascii_lowercase(), item))
+            .collect();
+        let started = Instant::now();
+        let mut entries: Vec<TransferEntry> = Vec::new();
+        for (index, name) in names.iter().enumerate() {
+            let mut entry = TransferEntry {
+                index,
+                requested_name: name.clone(),
+                source_connection_id: source_connection_id.clone(),
+                target_connection_id: target_connection_id.clone(),
+                source_ns: src_ns.clone(),
+                target_ns: tgt_ns.clone(),
+                source_label: String::new(),
+                target_label: String::new(),
+                source_meta: Vec::new(),
+                source_positions: Vec::new(),
+                columns: Vec::new(),
+                target_types: Vec::new(),
+                skipped_columns: Vec::new(),
+                create: false,
+                create_ddl: Vec::new(),
+                mode: mode.to_string(),
+                row_count: None,
+                warnings: Vec::new(),
+                error: None,
+                executed: false,
+                elapsed_ms: 0,
+                rows_copied: 0,
+            };
+            let Some(source_item) = source_tables
+                .iter()
+                .find(|item| item.name.eq_ignore_ascii_case(name))
+            else {
+                entry.error = Some(format!("表不存在于源库：{name}"));
+                entries.push(entry);
+                continue;
+            };
+            let table = source_item.name.clone();
+            entry.requested_name = table.clone();
+            entry.source_label = format!("{src_ns}.{table}");
+            entry.target_label = format!("{tgt_ns}.{table}");
+            if source_item.kind != "table" {
+                entry.error = Some(format!("仅支持普通表的数据传输，视图不受支持：{table}"));
+                entries.push(entry);
+                continue;
+            }
+            if let Some(target_item) = target_tables.get(&table.to_ascii_lowercase()) {
+                if target_item.kind != "table" {
+                    entry.error = Some(format!("目标对象不是普通表：{}", target_item.name));
+                    entries.push(entry);
+                    continue;
+                }
+            }
+            let structure = match source.table_structure(&src_ns, &table) {
+                Ok(structure) => structure,
+                Err(message) => {
+                    entry.error = Some(message);
+                    entries.push(entry);
+                    continue;
+                }
+            };
+            let source_meta = match source.table_meta(&src_ns, &table) {
+                Ok(meta) => meta.columns,
+                Err(message) => {
+                    entry.error = Some(message);
+                    entries.push(entry);
+                    continue;
+                }
+            };
+            entry.source_meta = source_meta.clone();
+            let target_structure = if target_tables.contains_key(&table.to_ascii_lowercase()) {
+                match target.table_structure(&tgt_ns, &table) {
+                    Ok(structure) => Some(structure),
+                    Err(message) => {
+                        entry.error = Some(message);
+                        entries.push(entry);
+                        continue;
+                    }
+                }
+            } else {
+                None
+            };
+            let target_dialect = target.dialect;
+            let create = target_structure.is_none();
+            entry.create = create;
+            if create {
+                entry
+                    .create_ddl
+                    .push(structure::create_table_sql(target_dialect, &tgt_ns, &table, &structure));
+                for index_def in &structure.indexes {
+                    entry
+                        .create_ddl
+                        .push(structure::add_index_sql(target_dialect, &tgt_ns, &table, index_def));
+                }
+            }
+            let mut skipped: Vec<String> = Vec::new();
+            if let Some(target_structure_ref) = target_structure.as_ref() {
+                for column in &structure.columns {
+                    let Some(target_column) = target_structure_ref
+                        .columns
+                        .iter()
+                        .find(|item| item.name.eq_ignore_ascii_case(&column.name))
+                    else {
+                        skipped.push(column.name.clone());
+                        continue;
+                    };
+                    let Some(position) = source_meta
+                        .iter()
+                        .position(|item| item.name.eq_ignore_ascii_case(&column.name))
+                    else {
+                        continue;
+                    };
+                    entry.columns.push(column.name.clone());
+                    entry.source_positions.push(position);
+                    entry.target_types.push(norm_type(&target_column.data_type));
+                }
+                if !skipped.is_empty() {
+                    entry.warnings.push(format!(
+                        "目标表缺少以下列，已跳过：{}",
+                        skipped.join(", ")
+                    ));
+                }
+                let extra: Vec<String> = target_structure_ref
+                    .columns
+                    .iter()
+                    .filter(|target_column| {
+                        !structure
+                            .columns
+                            .iter()
+                            .any(|column| column.name.eq_ignore_ascii_case(&target_column.name))
+                    })
+                    .map(|column| column.name.clone())
+                    .collect();
+                if !extra.is_empty() {
+                    entry.warnings.push(format!(
+                        "目标表存在源表没有的列（保留其默认值或原有值）：{}",
+                        extra.join(", ")
+                    ));
+                }
+            } else {
+                for column in &structure.columns {
+                    let Some(position) = source_meta
+                        .iter()
+                        .position(|item| item.name.eq_ignore_ascii_case(&column.name))
+                    else {
+                        continue;
+                    };
+                    entry.columns.push(column.name.clone());
+                    entry.source_positions.push(position);
+                    entry.target_types.push(norm_type(&column.data_type));
+                }
+            }
+            entry.skipped_columns = skipped;
+            if entry.columns.is_empty() {
+                entry.error = Some("源表与目标表没有同名列，无法传输数据".to_string());
+                entries.push(entry);
+                continue;
+            }
+            let count_sql = format!(
+                "SELECT COUNT(*) FROM {}",
+                source.dialect.qualified(Some(&src_ns), &table)
+            );
+            entry.row_count = source
+                .run_query(&count_sql, 1)
+                .ok()
+                .and_then(|result| result.rows.first().and_then(|row| row.first()).cloned())
+                .and_then(|cell| cell.display().trim().parse::<u64>().ok());
+            if entry.row_count.unwrap_or(0) > TRANSFER_ROW_LIMIT as u64 {
+                entry.warnings.push(format!(
+                    "源表行数超过单次传输上限 {TRANSFER_ROW_LIMIT}，执行将被拒绝"
+                ));
+            }
+            entries.push(entry);
+        }
+        let compared = entries.iter().filter(|entry| entry.error.is_none()).count();
+        let failed_count = entries.len() - compared;
+        let will_create = entries
+            .iter()
+            .filter(|entry| entry.error.is_none() && entry.create)
+            .count();
+        let total_rows: u64 = entries
+            .iter()
+            .filter(|entry| entry.error.is_none())
+            .filter_map(|entry| entry.row_count)
+            .sum();
+        let entry_json: Vec<Json> = entries.iter().map(transfer_entry_json).collect();
+        let batch_id = format!("transfer-{}", self.seq.fetch_add(1, Ordering::Relaxed) + 1);
+        let batch = Arc::new(Mutex::new(TransferBatch { entries }));
+        {
+            let mut store = self
+                .transfer_batches
+                .lock()
+                .map_err(|_| failed("Transfer batch store is poisoned"))?;
+            store.insert(batch_id.clone(), batch);
+        }
+        Ok(json!({
+            "batchId": batch_id,
+            "mode": mode,
+            "entries": entry_json,
+            "summary": {
+                "tables": entry_json.len(),
+                "compared": compared,
+                "failed": failed_count,
+                "willCreate": will_create,
+                "totalRows": total_rows,
+                "elapsedMs": started.elapsed().as_millis() as u64,
+            },
+        }))
+    }
+
+    fn handle_transfer_execute(
+        &self,
+        params: &Json,
+        emitter: &PluginEmitter,
+    ) -> Result<Json, PluginError> {
+        let batch_id = required_str(params, "batchId")?;
+        let continue_on_error = params
+            .get("continueOnError")
+            .and_then(Json::as_bool)
+            .unwrap_or(false);
+        let batch = self.transfer_batch(&batch_id)?;
+        let overall_started = Instant::now();
+        let mut guard = batch
+            .lock()
+            .map_err(|_| failed("Transfer batch lock is poisoned"))?;
+        let total = guard.entries.len();
+        let mut executed_this_run: usize = 0;
+        let mut rows_copied_this_run: u64 = 0;
+        for pos in 0..total {
+            let (index, name, already_done, had_error) = {
+                let entry = &guard.entries[pos];
+                (
+                    entry.index,
+                    entry.requested_name.clone(),
+                    entry.executed,
+                    entry.error.is_some(),
+                )
+            };
+            if already_done || had_error {
+                continue;
+            }
+            let _ = emitter.event(
+                "datasync/progress",
+                json!({
+                    "kind": "transfer-execute",
+                    "batchId": batch_id,
+                    "index": index,
+                    "table": name,
+                    "done": pos,
+                    "total": total,
+                }),
+            );
+            let entry_started = Instant::now();
+            let (
+                source_connection_id,
+                target_connection_id,
+                source_ns,
+                target_ns,
+                table,
+                mode,
+                create,
+                create_ddl,
+                columns,
+                source_positions,
+                target_types,
+                source_meta,
+                too_many_rows,
+            ) = {
+                let entry = &guard.entries[pos];
+                (
+                    entry.source_connection_id.clone(),
+                    entry.target_connection_id.clone(),
+                    entry.source_ns.clone(),
+                    entry.target_ns.clone(),
+                    entry.requested_name.clone(),
+                    entry.mode.clone(),
+                    entry.create,
+                    entry.create_ddl.clone(),
+                    entry.columns.clone(),
+                    entry.source_positions.clone(),
+                    entry.target_types.clone(),
+                    entry.source_meta.clone(),
+                    entry.row_count.unwrap_or(0) > TRANSFER_ROW_LIMIT as u64,
+                )
+            };
+            let mut rows_copied: u64 = 0;
+            let mut error: Option<String> = None;
+            if too_many_rows {
+                error = Some(format!(
+                    "The source table has more than {TRANSFER_ROW_LIMIT} rows; transfer it separately"
+                ));
+            }
+            if error.is_none() {
+                let source = self.require_session(&source_connection_id)?;
+                let target = self.require_session(&target_connection_id)?;
+                if create {
+                    match target.execute_statements(&create_ddl, false, &|_, _| {}) {
+                        Ok(outcome) => {
+                            if let Some(message) = execution_error(&outcome) {
+                                error = Some(message);
+                            }
+                        }
+                        Err(message) => error = Some(message),
+                    }
+                }
+                if error.is_none() && !create && mode == "replace" {
+                    let sql = format!(
+                        "DELETE FROM {};",
+                        target.dialect.qualified(Some(&target_ns), &table)
+                    );
+                    match target.execute_statements(&[sql], false, &|_, _| {}) {
+                        Ok(outcome) => {
+                            if let Some(message) = execution_error(&outcome) {
+                                error = Some(message);
+                            }
+                        }
+                        Err(message) => error = Some(message),
+                    }
+                }
+                if error.is_none() {
+                    let meta_columns: Vec<ColumnMeta> = source_positions
+                        .iter()
+                        .map(|position| source_meta[*position].clone())
+                        .collect();
+                    match source.fetch_rows(&source_ns, &table, &meta_columns, None, TRANSFER_ROW_LIMIT) {
+                        Ok(rows) => {
+                            for chunk in rows.chunks(INSERT_BATCH_ROWS) {
+                                let sql = insert_batch_sql(
+                                    target.dialect,
+                                    &target_ns,
+                                    &table,
+                                    &columns,
+                                    &target_types,
+                                    chunk,
+                                );
+                                match target.execute_statements(&[sql], false, &|_, _| {}) {
+                                    Ok(outcome) => {
+                                        if let Some(message) = execution_error(&outcome) {
+                                            error = Some(message);
+                                            break;
+                                        }
+                                        rows_copied += chunk.len() as u64;
+                                    }
+                                    Err(message) => {
+                                        error = Some(message);
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                        Err(message) => error = Some(message),
+                    }
+                }
+            }
+            let entry = &mut guard.entries[pos];
+            entry.elapsed_ms = entry_started.elapsed().as_millis() as u64;
+            entry.rows_copied = rows_copied;
+            entry.executed = true;
+            if let Some(message) = error {
+                entry.error = Some(message);
+            }
+            if entry.error.is_none() {
+                executed_this_run += 1;
+                rows_copied_this_run += rows_copied;
+            }
+            let _ = emitter.event(
+                "datasync/progress",
+                json!({
+                    "kind": "transfer-execute",
+                    "batchId": batch_id,
+                    "index": index,
+                    "table": name,
+                    "done": pos + 1,
+                    "total": total,
+                }),
+            );
+            if entry.error.is_some() && !continue_on_error {
+                break;
+            }
+        }
+        let failed = guard.entries.iter().filter(|entry| entry.error.is_some()).count();
+        let executed = executed_this_run;
+        let rows_copied = rows_copied_this_run;
+        let tables: Vec<Json> = guard.entries.iter().map(transfer_entry_json).collect();
+        Ok(json!({
+            "success": failed == 0,
+            "total": total,
+            "executed": executed,
+            "failed": failed,
+            "rowsCopied": rows_copied,
+            "elapsedMs": overall_started.elapsed().as_millis() as u64,
+            "tables": tables,
+        }))
+    }
+
+    fn handle_transfer_discard(&self, params: &Json) -> Result<Json, PluginError> {
+        let batch_id = required_str(params, "batchId")?;
+        let mut store = self
+            .transfer_batches
+            .lock()
+            .map_err(|_| failed("Transfer batch store is poisoned"))?;
+        store.remove(&batch_id);
+        Ok(json!({ "discarded": true }))
+    }
+
+    fn handle_generate_run(&self, params: &Json) -> Result<Json, PluginError> {
+        let (connection_id, ns_raw) = parse_scope(params.get("scope"), "scope")?;
+        let session = self.require_session(&connection_id)?;
+        let ns = session.effective_namespace(&ns_raw).map_err(failed)?;
+        let list = params
+            .get("tables")
+            .and_then(Json::as_array)
+            .ok_or_else(|| bad_request("'tables' must be an array"))?;
+        if list.is_empty() {
+            return Err(bad_request("Select at least one table"));
+        }
+        if list.len() > 50 {
+            return Err(bad_request("Too many tables selected (maximum 50)"));
+        }
+        let prefix = params
+            .get("prefix")
+            .and_then(Json::as_str)
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .unwrap_or("test_")
+            .to_string();
+        let started = Instant::now();
+        let mut results: Vec<Json> = Vec::new();
+        let mut total_inserted = 0u64;
+        let mut failed = 0usize;
+        for item in list {
+            let table = item
+                .get("table")
+                .and_then(Json::as_str)
+                .map(str::trim)
+                .unwrap_or("")
+                .to_string();
+            let rows = item.get("rows").and_then(Json::as_u64).unwrap_or(0);
+            if table.is_empty() || rows == 0 || rows > 5000 {
+                failed += 1;
+                results.push(json!({
+                    "table": table,
+                    "requestedRows": rows,
+                    "insertedRows": 0,
+                    "success": false,
+                    "error": "Row count must be between 1 and 5000",
+                    "elapsedMs": 0,
+                }));
+                continue;
+            }
+            let table_started = Instant::now();
+            match generate_table_data(&session, &ns, &table, rows as usize, &prefix) {
+                Ok(inserted) => {
+                    total_inserted += inserted;
+                    results.push(json!({
+                        "table": table,
+                        "requestedRows": rows,
+                        "insertedRows": inserted,
+                        "success": true,
+                        "error": Json::Null,
+                        "elapsedMs": table_started.elapsed().as_millis() as u64,
+                    }));
+                }
+                Err(message) => {
+                    failed += 1;
+                    results.push(json!({
+                        "table": table,
+                        "requestedRows": rows,
+                        "insertedRows": 0,
+                        "success": false,
+                        "error": message,
+                        "elapsedMs": table_started.elapsed().as_millis() as u64,
+                    }));
+                }
+            }
+        }
+        Ok(json!({
+            "success": failed == 0,
+            "total": results.len(),
+            "succeeded": results.len() - failed,
+            "failed": failed,
+            "inserted": total_inserted,
+            "elapsedMs": started.elapsed().as_millis() as u64,
+            "tables": results,
+        }))
+    }
+
+    fn handle_mask_run(&self, params: &Json) -> Result<Json, PluginError> {
+        let (connection_id, ns_raw) = parse_scope(params.get("scope"), "scope")?;
+        let session = self.require_session(&connection_id)?;
+        let ns = session.effective_namespace(&ns_raw).map_err(failed)?;
+        let list = params
+            .get("tables")
+            .and_then(Json::as_array)
+            .ok_or_else(|| bad_request("'tables' must be an array"))?;
+        if list.is_empty() {
+            return Err(bad_request("Select at least one table"));
+        }
+        if list.len() > 30 {
+            return Err(bad_request("Too many tables selected (maximum 30)"));
+        }
+        let started = Instant::now();
+        let mut results: Vec<Json> = Vec::new();
+        let mut total_updated = 0u64;
+        let mut failed = 0usize;
+        for item in list {
+            let table = item
+                .get("table")
+                .and_then(Json::as_str)
+                .map(str::trim)
+                .unwrap_or("")
+                .to_string();
+            let mut rules: Vec<(String, String, Option<String>)> = Vec::new();
+            if let Some(rule_list) = item.get("rules").and_then(Json::as_array) {
+                for rule in rule_list {
+                    let column = rule
+                        .get("column")
+                        .and_then(Json::as_str)
+                        .map(str::trim)
+                        .unwrap_or("")
+                        .to_string();
+                    if column.is_empty() {
+                        continue;
+                    }
+                    let kind = rule
+                        .get("rule")
+                        .and_then(Json::as_str)
+                        .unwrap_or("mask")
+                        .to_string();
+                    let value = rule.get("value").and_then(Json::as_str).map(str::to_string);
+                    rules.push((column, kind, value));
+                }
+            }
+            if table.is_empty() || rules.is_empty() {
+                failed += 1;
+                results.push(json!({
+                    "table": table,
+                    "rows": 0,
+                    "updated": 0,
+                    "success": false,
+                    "error": "Choose at least one column and masking rule",
+                    "elapsedMs": 0,
+                }));
+                continue;
+            }
+            let table_started = Instant::now();
+            match mask_table_data(&session, &ns, &table, &rules) {
+                Ok(count) => {
+                    total_updated += count;
+                    results.push(json!({
+                        "table": table,
+                        "rows": count,
+                        "updated": count,
+                        "success": true,
+                        "error": Json::Null,
+                        "elapsedMs": table_started.elapsed().as_millis() as u64,
+                    }));
+                }
+                Err(message) => {
+                    failed += 1;
+                    results.push(json!({
+                        "table": table,
+                        "rows": 0,
+                        "updated": 0,
+                        "success": false,
+                        "error": message,
+                        "elapsedMs": table_started.elapsed().as_millis() as u64,
+                    }));
+                }
+            }
+        }
+        Ok(json!({
+            "success": failed == 0,
+            "total": results.len(),
+            "succeeded": results.len() - failed,
+            "failed": failed,
+            "updated": total_updated,
+            "elapsedMs": started.elapsed().as_millis() as u64,
+            "tables": results,
+        }))
+    }
+
+    fn handle_dictionary_data(&self, params: &Json) -> Result<Json, PluginError> {
+        let (connection_id, ns_raw) = parse_scope(params.get("scope"), "scope")?;
+        let session = self.require_session(&connection_id)?;
+        let ns = session.effective_namespace(&ns_raw).map_err(failed)?;
+        let only: Option<HashSet<String>> = params
+            .get("tables")
+            .and_then(Json::as_array)
+            .map(|items| {
+                items
+                    .iter()
+                    .filter_map(Json::as_str)
+                    .map(|name| name.to_ascii_lowercase())
+                    .collect()
+            });
+        let tables = session.list_tables(&ns).map_err(failed)?;
+        let mut items: Vec<Json> = Vec::new();
+        let mut truncated = false;
+        for table in tables {
+            if items.len() >= 200 {
+                truncated = true;
+                break;
+            }
+            if let Some(filter) = &only {
+                if !filter.contains(&table.name.to_ascii_lowercase()) {
+                    continue;
+                }
+            }
+            let Ok(meta) = session.table_meta(&ns, &table.name) else {
+                continue;
+            };
+            let structure = if table.kind == "table" {
+                session.table_structure(&ns, &table.name).ok()
+            } else {
+                None
+            };
+            let row_count: Option<u64> = if table.kind == "table" {
+                let sql = format!(
+                    "SELECT COUNT(*) FROM {}",
+                    session.dialect.qualified(Some(&ns), &table.name)
+                );
+                session
+                    .run_query(&sql, 1)
+                    .ok()
+                    .and_then(|result| result.rows.first().and_then(|row| row.first()).cloned())
+                    .and_then(|cell| cell.display().trim().parse::<u64>().ok())
+            } else {
+                None
+            };
+            let columns: Vec<Json> = meta
+                .columns
+                .iter()
+                .map(|column| {
+                    let full_type = structure
+                        .as_ref()
+                        .and_then(|item| {
+                            item.columns
+                                .iter()
+                                .find(|candidate| candidate.name.eq_ignore_ascii_case(&column.name))
+                        })
+                        .map(|candidate| candidate.data_type.clone())
+                        .unwrap_or_else(|| column.data_type.clone());
+                    json!({
+                        "name": column.name,
+                        "dataType": full_type,
+                        "nullable": column.nullable,
+                        "defaultValue": column.default_value,
+                        "autoIncrement": column.auto_increment,
+                        "primaryKey": column.primary_key,
+                    })
+                })
+                .collect();
+            let primary_key: Vec<String> = structure
+                .as_ref()
+                .map(|item| item.primary_key.clone())
+                .unwrap_or_else(|| meta.primary_key.clone());
+            let indexes: Vec<Json> = structure
+                .as_ref()
+                .map(|item| {
+                    item.indexes
+                        .iter()
+                        .map(|index| {
+                            json!({
+                                "name": index.name,
+                                "unique": index.unique,
+                                "columns": index.columns,
+                            })
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            items.push(json!({
+                "name": table.name,
+                "kind": table.kind,
+                "rowCount": row_count,
+                "columns": columns,
+                "primaryKey": primary_key,
+                "indexes": indexes,
+            }));
+        }
+        let version = session.server_info().unwrap_or_default();
+        Ok(json!({
+            "connection": {
+                "id": session.id,
+                "name": session.name,
+                "dialect": session.dialect.as_str(),
+                "database": session.database,
+                "host": session.host,
+                "port": session.port,
+                "username": session.username,
+                "serverVersion": version,
+            },
+            "namespace": ns,
+            "tables": items,
+            "truncated": truncated,
+        }))
+    }
+
+    fn handle_monitor_stats(&self, params: &Json) -> Result<Json, PluginError> {
+        let connection_id = required_str(params, "connectionId")?;
+        let session = self.require_session(&connection_id)?;
+        let version = session.server_info().unwrap_or_default();
+        let mut metrics: Vec<Json> = Vec::new();
+        match session.dialect {
+            Dialect::MySql => {
+                let names = [
+                    ("Uptime", "运行时间（秒）"),
+                    ("Threads_connected", "当前连接数"),
+                    ("Questions", "查询总数"),
+                    ("Slow_queries", "慢查询数"),
+                    ("Bytes_received", "接收字节"),
+                    ("Bytes_sent", "发送字节"),
+                ];
+                for (key, label) in names {
+                    let sql = format!("SHOW GLOBAL STATUS LIKE '{key}'");
+                    if let Ok(result) = session.run_query(&sql, 1) {
+                        if let Some(row) = result.rows.first() {
+                            if let Some(value) = row.get(1) {
+                                metrics.push(json!({ "key": key, "label": label, "value": value.display() }));
+                            }
+                        }
+                    }
+                }
+                let sql = "SELECT COALESCE(SUM(data_length + index_length), 0), COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'";
+                if let Ok(result) = session.run_query(sql, 1) {
+                    if let Some(row) = result.rows.first() {
+                        if let Some(value) = row.first() {
+                            metrics.push(json!({ "key": "db_size", "label": "数据库大小（字节）", "value": value.display() }));
+                        }
+                        if let Some(value) = row.get(1) {
+                            metrics.push(json!({ "key": "table_count", "label": "表数量", "value": value.display() }));
+                        }
+                    }
+                }
+            }
+            Dialect::Postgres => {
+                let sql = "SELECT COALESCE(EXTRACT(EPOCH FROM (now() - pg_postmaster_start_time()))::bigint, 0), (SELECT count(*) FROM pg_stat_activity), (SELECT count(*) FROM pg_stat_activity WHERE state = 'active'), pg_database_size(current_database()), (SELECT count(*) FROM information_schema.tables WHERE table_schema NOT IN ('pg_catalog', 'information_schema'))";
+                if let Ok(result) = session.run_query(sql, 1) {
+                    if let Some(row) = result.rows.first() {
+                        let labels = [
+                            ("uptime", "运行时间（秒）"),
+                            ("connections", "连接总数"),
+                            ("active", "活动连接"),
+                            ("db_size", "数据库大小（字节）"),
+                            ("table_count", "表数量"),
+                        ];
+                        for (index, (key, label)) in labels.iter().enumerate() {
+                            if let Some(value) = row.get(index) {
+                                metrics.push(json!({ "key": key, "label": label, "value": value.display() }));
+                            }
+                        }
+                    }
+                }
+                let cache_sql = "SELECT COALESCE((blks_hit * 100.0 / NULLIF(blks_hit + blks_read, 0))::int, 0) FROM pg_stat_database WHERE datname = current_database()";
+                if let Ok(result) = session.run_query(cache_sql, 1) {
+                    if let Some(value) = result.rows.first().and_then(|row| row.first()) {
+                        metrics.push(json!({ "key": "cache_hit", "label": "缓存命中率（%）", "value": value.display() }));
+                    }
+                }
+            }
+            Dialect::Sqlite => {
+                let page_count = query_scalar(&session, "PRAGMA page_count").and_then(|value| value.parse::<u64>().ok());
+                let page_size = query_scalar(&session, "PRAGMA page_size").and_then(|value| value.parse::<u64>().ok());
+                let free_pages = query_scalar(&session, "PRAGMA freelist_count").and_then(|value| value.parse::<u64>().ok());
+                if let Some(count) = page_count {
+                    metrics.push(json!({ "key": "page_count", "label": "页面数", "value": count.to_string() }));
+                }
+                if let Some(size) = page_size {
+                    metrics.push(json!({ "key": "page_size", "label": "页面大小（字节）", "value": size.to_string() }));
+                }
+                if let (Some(count), Some(size)) = (page_count, page_size) {
+                    metrics.push(json!({ "key": "db_size", "label": "数据库大小（字节）", "value": (count * size).to_string() }));
+                }
+                if let Some(free) = free_pages {
+                    metrics.push(json!({ "key": "free_pages", "label": "空闲页面数", "value": free.to_string() }));
+                }
+                if let Some(count) = query_scalar(&session, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'") {
+                    metrics.push(json!({ "key": "table_count", "label": "表数量", "value": count }));
+                }
+            }
+        }
+        Ok(json!({
+            "connection": session.to_json(),
+            "serverVersion": version,
+            "dialect": session.dialect.as_str(),
+            "metrics": metrics,
+        }))
+    }
+
+    fn handle_search_objects(&self, params: &Json) -> Result<Json, PluginError> {
+        let (connection_id, ns_raw) = parse_scope(params.get("scope"), "scope")?;
+        let keyword = required_str(params, "keyword")?;
+        let session = self.require_session(&connection_id)?;
+        let ns = session.effective_namespace(&ns_raw).map_err(failed)?;
+        let scopes: HashSet<String> = params
+            .get("scopes")
+            .and_then(Json::as_array)
+            .map(|items| {
+                items
+                    .iter()
+                    .filter_map(Json::as_str)
+                    .map(|value| value.to_ascii_lowercase())
+                    .collect()
+            })
+            .unwrap_or_else(|| ["table", "view", "column"].iter().map(|value| value.to_string()).collect());
+        let needle = keyword.to_ascii_lowercase();
+        let mut results: Vec<Json> = Vec::new();
+        for table in session.list_tables(&ns).map_err(failed)? {
+            if results.len() >= 500 {
+                break;
+            }
+            let matches_table = table.name.to_ascii_lowercase().contains(&needle);
+            if matches_table && table.kind == "table" && scopes.contains("table") {
+                results.push(json!({
+                    "objectType": "table",
+                    "table": table.name,
+                    "column": Json::Null,
+                    "name": table.name,
+                }));
+            }
+            if matches_table && table.kind == "view" && scopes.contains("view") {
+                results.push(json!({
+                    "objectType": "view",
+                    "table": table.name,
+                    "column": Json::Null,
+                    "name": table.name,
+                }));
+            }
+            if scopes.contains("column") && table.kind == "table" {
+                if let Ok(meta) = session.table_meta(&ns, &table.name) {
+                    for column in meta.columns {
+                        if results.len() >= 500 {
+                            break;
+                        }
+                        if column.name.to_ascii_lowercase().contains(&needle) {
+                            results.push(json!({
+                                "objectType": "column",
+                                "table": table.name,
+                                "column": column.name,
+                                "name": column.name,
+                                "dataType": column.data_type,
+                            }));
+                        }
+                    }
+                }
+            }
+        }
+        Ok(json!({
+            "keyword": keyword,
+            "namespace": ns,
+            "results": results,
+            "total": results.len(),
+        }))
+    }
+}
+
+fn is_integer_type(data_type: &str) -> bool {
+    matches!(
+        data_type,
+        "int"
+            | "integer"
+            | "bigint"
+            | "smallint"
+            | "tinyint"
+            | "mediumint"
+            | "int2"
+            | "int4"
+            | "int8"
+            | "serial"
+            | "bigserial"
+            | "smallserial"
+    )
+}
+
+fn query_scalar(session: &Session, sql: &str) -> Option<String> {
+    session
+        .run_query(sql, 1)
+        .ok()
+        .and_then(|result| result.rows.first().and_then(|row| row.first()).map(|cell| cell.display()))
+}
+
+fn gen_cell(
+    column: &StructureColumn,
+    row_index: usize,
+    col_index: usize,
+    pk_value: Option<i64>,
+    prefix: &str,
+) -> Cell {
+    if let Some(value) = pk_value {
+        return Cell::Int(value);
+    }
+    let data_type = norm_type(&column.data_type);
+    if is_integer_type(&data_type) {
+        return Cell::Int(((row_index * 37 + col_index * 11) % 9000 + 1) as i64);
+    }
+    if data_type.contains("numeric") || data_type.contains("decimal") {
+        return Cell::Dec(format!(
+            "{}.{:02}",
+            (row_index * 7 + col_index * 3) % 1000,
+            (row_index + col_index) % 100
+        ));
+    }
+    if data_type.contains("float") || data_type.contains("double") || data_type.contains("real") {
+        return Cell::Float((((row_index * 13 + col_index * 3) % 1000) as f64) + 0.5);
+    }
+    if data_type == "bool" || data_type == "boolean" || data_type == "bit" {
+        return Cell::Bool((row_index + col_index) % 2 == 0);
+    }
+    if data_type.starts_with("date") {
+        return Cell::Date(format!(
+            "2026-{:02}-{:02}",
+            1 + (row_index + col_index) % 12,
+            1 + (row_index * 3 + col_index) % 28
+        ));
+    }
+    if data_type.starts_with("time") || data_type.contains("timestamp") {
+        return Cell::Date(format!(
+            "2026-{:02}-{:02} {:02}:{:02}:{:02}",
+            1 + (row_index + col_index) % 12,
+            1 + (row_index * 3 + col_index) % 28,
+            (row_index * 5) % 24,
+            (row_index * 7) % 60,
+            col_index % 60
+        ));
+    }
+    if data_type.contains("bytea") || data_type.contains("blob") || data_type.contains("binary") {
+        return Cell::Bytes(format!("{prefix}{}_{}", col_index, row_index + 1).into_bytes());
+    }
+    Cell::Text(format!("{prefix}{}_{}", col_index, row_index + 1))
+}
+
+fn generate_table_data(
+    session: &Session,
+    ns: &str,
+    table: &str,
+    rows: usize,
+    prefix: &str,
+) -> Result<u64, String> {
+    let structure = session.table_structure(ns, table)?;
+    let dialect = session.dialect;
+    let qualified = dialect.qualified(Some(ns), table);
+    let pk_column = if structure.primary_key.len() == 1 {
+        structure
+            .columns
+            .iter()
+            .find(|column| column.name.eq_ignore_ascii_case(&structure.primary_key[0]))
+    } else {
+        None
+    };
+    let sequential_pk = pk_column
+        .map(|column| !column.auto_increment && is_integer_type(&norm_type(&column.data_type)))
+        .unwrap_or(false);
+    let start: i64 = if sequential_pk {
+        let column = pk_column.expect("checked above");
+        let sql = format!(
+            "SELECT COALESCE(MAX({}), 0) FROM {}",
+            dialect.quote_ident(&column.name),
+            qualified
+        );
+        let current = query_scalar(session, &sql)
+            .and_then(|text| text.trim().parse::<i64>().ok())
+            .unwrap_or(0);
+        current.saturating_add(1)
+    } else {
+        1
+    };
+    let insert_columns: Vec<&StructureColumn> = structure
+        .columns
+        .iter()
+        .filter(|column| !column.auto_increment)
+        .collect();
+    if insert_columns.is_empty() {
+        return Err("表只有自增列，无法插入测试数据".to_string());
+    }
+    let column_list = insert_columns
+        .iter()
+        .map(|column| dialect.quote_ident(&column.name))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let mut statements: Vec<String> = Vec::with_capacity(rows);
+    for row_index in 0..rows {
+        let values: Vec<String> = insert_columns
+            .iter()
+            .enumerate()
+            .map(|(col_index, column)| {
+                let is_pk = sequential_pk
+                    && pk_column
+                        .map(|pk| pk.name.eq_ignore_ascii_case(&column.name))
+                        .unwrap_or(false);
+                let cell = gen_cell(
+                    column,
+                    row_index,
+                    col_index,
+                    if is_pk { Some(start + row_index as i64) } else { None },
+                    prefix,
+                );
+                sqlgen::literal_for_column(dialect, &norm_type(&column.data_type), &cell)
+            })
+            .collect();
+        statements.push(format!(
+            "INSERT INTO {} ({}) VALUES ({});",
+            qualified,
+            column_list,
+            values.join(", ")
+        ));
+    }
+    let mut inserted = 0u64;
+    for chunk in statements.chunks(INSERT_BATCH_ROWS) {
+        let outcome = session.execute_statements(chunk, false, &|_, _| {})?;
+        if let Some(message) = execution_error(&outcome) {
+            return Err(message);
+        }
+        inserted += chunk.len() as u64;
+    }
+    Ok(inserted)
+}
+
+fn mask_cell(kind: &str, fixed: Option<&str>, old: &Cell, seed: usize) -> Cell {
+    match kind {
+        "null" => Cell::Null,
+        "fixed" => match old {
+            Cell::Int(_) => fixed
+                .and_then(|text| text.trim().parse::<i64>().ok())
+                .map(Cell::Int)
+                .unwrap_or(Cell::Text(fixed.unwrap_or("***").to_string())),
+            Cell::Float(_) => fixed
+                .and_then(|text| text.trim().parse::<f64>().ok())
+                .map(Cell::Float)
+                .unwrap_or(Cell::Text(fixed.unwrap_or("***").to_string())),
+            Cell::Bool(_) => Cell::Bool(matches!(
+                fixed.unwrap_or("").trim().to_ascii_lowercase().as_str(),
+                "1" | "true" | "yes"
+            )),
+            Cell::Null | Cell::Bytes(_) => Cell::Text(fixed.unwrap_or("***").to_string()),
+            _ => Cell::Text(fixed.unwrap_or("***").to_string()),
+        },
+        "email" => match old {
+            Cell::Null => Cell::Null,
+            Cell::Text(text) | Cell::Date(text) => Cell::Text(mask_email(text)),
+            _ => random_cell(old, seed),
+        },
+        "random" => random_cell(old, seed),
+        _ => match old {
+            Cell::Null => Cell::Null,
+            Cell::Text(text) | Cell::Date(text) => Cell::Text(mask_text(text)),
+            _ => random_cell(old, seed),
+        },
+    }
+}
+
+fn mask_text(text: &str) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    if chars.len() <= 1 {
+        return "***".to_string();
+    }
+    if chars.len() == 2 {
+        return format!("{}*", chars[0]);
+    }
+    format!("{}***{}", chars[0], chars[chars.len() - 1])
+}
+
+fn mask_email(text: &str) -> String {
+    match text.split_once('@') {
+        Some((local, domain)) if !local.is_empty() && !domain.is_empty() => {
+            let first = local.chars().next().unwrap_or('*');
+            format!("{first}***@{domain}")
+        }
+        _ => mask_text(text),
+    }
+}
+
+fn random_cell(old: &Cell, seed: usize) -> Cell {
+    match old {
+        Cell::Null => Cell::Null,
+        Cell::Int(_) => Cell::Int(700000 + ((seed as i64 * 37) % 899999)),
+        Cell::UInt(_) => Cell::UInt(700000 + ((seed as u64 * 37) % 899999)),
+        Cell::Float(_) => Cell::Float(100.0 + ((seed * 13) % 900) as f64 + 0.25),
+        Cell::Dec(text) => {
+            if text.contains('.') {
+                Cell::Dec(format!("{}.{}", 100 + seed % 900, 10 + seed % 89))
+            } else {
+                Cell::Dec((100 + seed % 900).to_string())
+            }
+        }
+        Cell::Bool(_) => Cell::Bool(seed % 2 == 0),
+        Cell::Date(text) => {
+            if text.len() >= 19 {
+                Cell::Date(format!("2024-01-{:02} 08:00:00", 1 + seed % 28))
+            } else if text.len() == 10 {
+                Cell::Date(format!("2024-01-{:02}", 1 + seed % 28))
+            } else {
+                Cell::Date(format!("{:02}:{:02}:{:02}", seed % 24, (seed * 7) % 60, (seed * 13) % 60))
+            }
+        }
+        Cell::Bytes(_) => Cell::Bytes(format!("masked_{seed}").into_bytes()),
+        Cell::Text(text) => {
+            if text.contains('@') {
+                Cell::Text(mask_email(text))
+            } else {
+                let chars: Vec<char> = text.chars().collect();
+                Cell::Text(format!(
+                    "{}{}",
+                    chars.first().map(|ch| ch.to_string()).unwrap_or_default(),
+                    "***"
+                ))
+            }
+        }
+    }
+}
+
+fn mask_table_data(
+    session: &Session,
+    ns: &str,
+    table: &str,
+    rules: &[(String, String, Option<String>)],
+) -> Result<u64, String> {
+    let structure = session.table_structure(ns, table)?;
+    let meta = session.table_meta(ns, table)?;
+    let dialect = session.dialect;
+    if structure.primary_key.is_empty() {
+        return Err("仅支持带主键的表进行数据脱敏（该表没有主键）".to_string());
+    }
+    let pk_positions: Vec<usize> = structure
+        .primary_key
+        .iter()
+        .filter_map(|name| {
+            meta.columns
+                .iter()
+                .position(|column| column.name.eq_ignore_ascii_case(name))
+        })
+        .collect();
+    if pk_positions.len() != structure.primary_key.len() {
+        return Err("无法定位主键列，已取消脱敏".to_string());
+    }
+    let mut resolved: Vec<(usize, String, Option<String>, String)> = Vec::new();
+    for (column, kind, value) in rules {
+        let Some(position) = meta
+            .columns
+            .iter()
+            .position(|candidate| candidate.name.eq_ignore_ascii_case(column))
+        else {
+            return Err(format!("列不存在：{column}"));
+        };
+        let normalized_kind = match kind.as_str() {
+            "null" | "fixed" | "mask" | "random" | "email" => kind.as_str(),
+            _ => "mask",
+        };
+        resolved.push((
+            position,
+            normalized_kind.to_string(),
+            value.clone(),
+            norm_type(&meta.columns[position].data_type),
+        ));
+    }
+    let rows = session.fetch_rows(ns, table, &meta.columns, None, MAX_MASK_ROWS)?;
+    if rows.is_empty() {
+        return Ok(0);
+    }
+    let qualified = dialect.qualified(Some(ns), table);
+    let mut statements: Vec<String> = Vec::with_capacity(rows.len());
+    for (row_index, row) in rows.iter().enumerate() {
+        let mut sets: Vec<String> = Vec::new();
+        for (rule_index, (col_index, kind, value, type_name)) in resolved.iter().enumerate() {
+            let old = row.get(*col_index).cloned().unwrap_or(Cell::Null);
+            let new_cell = mask_cell(
+                kind,
+                value.as_deref(),
+                &old,
+                row_index * 7 + rule_index * 3 + col_index,
+            );
+            sets.push(format!(
+                "{} = {}",
+                dialect.quote_ident(&meta.columns[*col_index].name),
+                sqlgen::literal_for_column(dialect, type_name, &new_cell)
+            ));
+        }
+        let predicate: Vec<String> = pk_positions
+            .iter()
+            .map(|position| {
+                let column = dialect.quote_ident(&meta.columns[*position].name);
+                let value = row.get(*position).cloned().unwrap_or(Cell::Null);
+                if matches!(value, Cell::Null) {
+                    format!("{column} IS NULL")
+                } else {
+                    format!(
+                        "{column} = {}",
+                        sqlgen::literal_for_column(
+                            dialect,
+                            &norm_type(&meta.columns[*position].data_type),
+                            &value
+                        )
+                    )
+                }
+            })
+            .collect();
+        statements.push(format!(
+            "UPDATE {} SET {} WHERE {};",
+            qualified,
+            sets.join(", "),
+            predicate.join(" AND ")
+        ));
+    }
+    let mut updated = 0u64;
+    for chunk in statements.chunks(INSERT_BATCH_ROWS) {
+        let outcome = session.execute_statements(chunk, false, &|_, _| {})?;
+        if let Some(message) = execution_error(&outcome) {
+            return Err(message);
+        }
+        updated += chunk.len() as u64;
+    }
+    Ok(updated)
 }
 
 impl PluginHandler for Plugin {
@@ -2001,6 +3430,15 @@ impl PluginHandler for Plugin {
             "structure/preview" => self.handle_structure_preview(&params),
             "structure/execute" => self.handle_structure_execute(&params, emitter),
             "structure/discard" => self.handle_structure_discard(&params),
+            "query/execute" => self.handle_query_execute(&params),
+            "transfer/compare" => self.handle_transfer_compare(&params),
+            "transfer/execute" => self.handle_transfer_execute(&params, emitter),
+            "transfer/discard" => self.handle_transfer_discard(&params),
+            "generate/run" => self.handle_generate_run(&params),
+            "mask/run" => self.handle_mask_run(&params),
+            "dictionary/data" => self.handle_dictionary_data(&params),
+            "monitor/stats" => self.handle_monitor_stats(&params),
+            "search/objects" => self.handle_search_objects(&params),
             _ => Err(PluginError::method_not_found(method)),
         }
     }

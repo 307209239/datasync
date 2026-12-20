@@ -74,10 +74,22 @@ class Sidecar {
     }
   }
 
-  call(method, params = {}) {
+  call(method, params = {}, timeoutMs = 30000) {
     const id = this.nextId++;
     return new Promise((ok, reject) => {
-      this.pending.set(id, { resolve: ok, reject });
+      const timer = setTimeout(() => {
+        if (this.pending.delete(id)) reject(new Error(`Timed out waiting for ${method}`));
+      }, timeoutMs);
+      this.pending.set(id, {
+        resolve: (value) => {
+          clearTimeout(timer);
+          ok(value);
+        },
+        reject: (error) => {
+          clearTimeout(timer);
+          reject(error);
+        },
+      });
       this.proc.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id, method, params })}\n`);
     });
   }
@@ -145,6 +157,14 @@ seed(
   CREATE TABLE struct_bad (id INTEGER PRIMARY KEY, req TEXT NOT NULL);
   CREATE TABLE struct_bad2 (id INTEGER PRIMARY KEY);
   CREATE VIEW struct_view AS SELECT id FROM users;
+  CREATE TABLE xfer_new (id INTEGER PRIMARY KEY, name TEXT, qty INTEGER);
+  INSERT INTO xfer_new VALUES (1, 'alpha', 10), (2, 'b''eta', 20);
+  CREATE INDEX idx_xfer_new_name ON xfer_new (name);
+  CREATE TABLE xfer_exist (id INTEGER PRIMARY KEY, name TEXT);
+  INSERT INTO xfer_exist VALUES (1, 'src1'), (2, 'src2');
+  CREATE TABLE gen_items (id INTEGER PRIMARY KEY, name TEXT NOT NULL, qty INTEGER, price REAL);
+  CREATE TABLE mask_users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, age INTEGER, note TEXT, code TEXT);
+  INSERT INTO mask_users VALUES (1, 'Alice', 'alice@example.com', 30, 'secret', 'ABC123'), (2, 'Bob', 'bob@test.org', 40, 'hidden', 'XYZ789');
   `,
 );
 
@@ -185,6 +205,8 @@ seed(
   CREATE TABLE struct_bad (id INTEGER PRIMARY KEY);
   INSERT INTO struct_bad VALUES (1);
   CREATE VIEW struct_view AS SELECT id FROM users;
+  CREATE TABLE xfer_exist (id INTEGER PRIMARY KEY, name TEXT, extra TEXT);
+  INSERT INTO xfer_exist VALUES (9, 'old', 'keep');
   `,
 );
 
@@ -203,7 +225,7 @@ try {
     host: { protocolVersions: [1], hostApiVersion: "1.0" },
   });
   assert.equal(init.protocolVersion, 1);
-  assert.deepEqual(init.plugin, { id: "com.dbxsync.datasync", version: "0.3.0" });
+  assert.deepEqual(init.plugin, { id: "com.dbxsync.datasync", version: "0.4.0" });
   assert.ok(init.capabilities.includes("connections"));
   pass("plugin/initialize handshake");
 
@@ -977,6 +999,201 @@ try {
   assert.equal(expiredStruct.code, -32000);
   assert.match(expiredStruct.message, /expired/i);
   pass("structure validation, discard and expiry");
+
+  // ---- tools: SQL console, transfer, generate, mask, dictionary, monitor, search ----
+  const cellText = (cell) => (cell && cell.v !== null && cell.v !== undefined ? cell.v : null);
+
+  const consoleSelect = await sidecar.call("query/execute", { connectionId: "src", sql: "SELECT id, name FROM users WHERE id = 1" });
+  assert.deepEqual(consoleSelect.columns, ["id", "name"]);
+  assert.equal(consoleSelect.rows.length, 1);
+  assert.equal(cellText(consoleSelect.rows[0][0]), "1");
+  assert.equal(cellText(consoleSelect.rows[0][1]), "Alice");
+  const consoleInsert = await sidecar.call("query/execute", { connectionId: "src", sql: "INSERT INTO gen_items (name, qty, price) VALUES ('manual', 5, 1.5)" });
+  assert.equal(consoleInsert.affectedRows, 1);
+  assert.deepEqual(consoleInsert.columns, []);
+  const consoleDelete = await sidecar.call("query/execute", { connectionId: "src", sql: "DELETE FROM gen_items WHERE name = 'manual'" });
+  assert.equal(consoleDelete.affectedRows, 1);
+  const consoleError = await sidecar.callError("query/execute", { connectionId: "src", sql: "SELECT * FROM missing_table_xyz" });
+  assert.equal(consoleError.code, -32000);
+  const consoleMissing = await sidecar.callError("query/execute", { connectionId: "src" });
+  assert.equal(consoleMissing.code, -32602);
+  pass("query/execute runs SQL and reports affected rows");
+
+  const transferScope = {
+    source: { connectionId: "src", namespace: "main" },
+    target: { connectionId: "dst", namespace: "main" },
+  };
+  const transferPlan = await sidecar.call("transfer/compare", { ...transferScope, tables: ["xfer_new", "xfer_exist", "struct_view", "no_such_table"] });
+  assert.equal(transferPlan.summary.tables, 4);
+  assert.equal(transferPlan.summary.compared, 2);
+  assert.equal(transferPlan.summary.failed, 2);
+  assert.equal(transferPlan.summary.willCreate, 1);
+  assert.equal(transferPlan.summary.totalRows, 4);
+  const [tNew, tExist, tView, tMissing] = transferPlan.entries;
+  assert.equal(tNew.status, "ok");
+  assert.equal(tNew.create, true);
+  assert.deepEqual(tNew.columns, ["id", "name", "qty"]);
+  assert.equal(tNew.rowCount, 2);
+  assert.ok(tNew.ddl.some((sql) => sql.startsWith("CREATE TABLE")));
+  assert.ok(tNew.ddl.some((sql) => sql.includes("idx_xfer_new_name")));
+  assert.equal(tExist.status, "ok");
+  assert.equal(tExist.create, false);
+  assert.deepEqual(tExist.columns, ["id", "name"]);
+  assert.deepEqual(tExist.skippedColumns, []);
+  assert.ok(tExist.warnings.some((text) => text.includes("extra")));
+  assert.equal(tView.status, "error");
+  assert.match(tView.error, /视图/);
+  assert.equal(tMissing.status, "error");
+  const transferDup = await sidecar.callError("transfer/compare", { ...transferScope, tables: ["xfer_new", "XFER_NEW"] });
+  assert.equal(transferDup.code, -32602);
+  const transferEmpty = await sidecar.callError("transfer/compare", { ...transferScope, tables: [] });
+  assert.equal(transferEmpty.code, -32602);
+  pass("transfer/compare plans tables, creates missing ones and flags views");
+
+  const transferRun = await sidecar.call("transfer/execute", { batchId: transferPlan.batchId, continueOnError: true });
+  assert.equal(transferRun.success, false);
+  assert.equal(transferRun.total, 4);
+  assert.equal(transferRun.executed, 2);
+  assert.equal(transferRun.failed, 2);
+  assert.equal(transferRun.rowsCopied, 4);
+  const copied = await sidecar.call("query/execute", { connectionId: "dst", sql: "SELECT id, name, qty FROM xfer_new ORDER BY id" });
+  assert.equal(copied.rows.length, 2);
+  assert.deepEqual(copied.rows[0].map(cellText), ["1", "alpha", "10"]);
+  assert.deepEqual(copied.rows[1].map(cellText), ["2", "b'eta", "20"]);
+  const copiedIndex = await sidecar.call("query/execute", { connectionId: "dst", sql: "SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_xfer_new_name'" });
+  assert.equal(copiedIndex.rows.length, 1);
+  const appended = await sidecar.call("query/execute", { connectionId: "dst", sql: "SELECT id, name, extra FROM xfer_exist ORDER BY id" });
+  assert.equal(appended.rows.length, 3);
+  assert.deepEqual(appended.rows.map((row) => row.map(cellText)), [["1", "src1", null], ["2", "src2", null], ["9", "old", "keep"]]);
+  const transferAgain = await sidecar.call("transfer/execute", { batchId: transferPlan.batchId });
+  assert.equal(transferAgain.executed, 0);
+  assert.equal(transferAgain.rowsCopied, 0);
+  pass("transfer/execute creates tables, copies rows and appends to existing tables");
+
+  const replacePlan = await sidecar.call("transfer/compare", { ...transferScope, tables: ["xfer_exist"], mode: "replace" });
+  assert.equal(replacePlan.mode, "replace");
+  const replaceRun = await sidecar.call("transfer/execute", { batchId: replacePlan.batchId });
+  assert.equal(replaceRun.success, true);
+  assert.equal(replaceRun.executed, 1);
+  assert.equal(replaceRun.rowsCopied, 2);
+  const replaced = await sidecar.call("query/execute", { connectionId: "dst", sql: "SELECT id, name FROM xfer_exist ORDER BY id" });
+  assert.deepEqual(replaced.rows.map((row) => row.map(cellText)), [["1", "src1"], ["2", "src2"]]);
+  await sidecar.call("transfer/discard", { batchId: replacePlan.batchId });
+  const expiredTransfer = await sidecar.callError("transfer/execute", { batchId: replacePlan.batchId });
+  assert.equal(expiredTransfer.code, -32000);
+  pass("transfer replace mode truncates the target table first and discard expires the plan");
+
+  const generated = await sidecar.call("generate/run", {
+    scope: { connectionId: "src", namespace: "main" },
+    tables: [{ table: "gen_items", rows: 3 }, { table: "no_such_table", rows: 2 }],
+    prefix: "seed_",
+  });
+  assert.equal(generated.success, false);
+  assert.equal(generated.total, 2);
+  assert.equal(generated.succeeded, 1);
+  assert.equal(generated.failed, 1);
+  assert.equal(generated.inserted, 3);
+  assert.equal(generated.tables[0].success, true);
+  assert.equal(generated.tables[0].insertedRows, 3);
+  assert.equal(generated.tables[1].success, false);
+  const genRows = await sidecar.call("query/execute", { connectionId: "src", sql: "SELECT id, name, qty, price FROM gen_items ORDER BY id" });
+  assert.equal(genRows.rows.length, 3);
+  assert.deepEqual(genRows.rows.map((row) => cellText(row[0])), ["1", "2", "3"]);
+  assert.ok(genRows.rows.every((row) => cellText(row[1]).startsWith("seed_")));
+  const generatedAgain = await sidecar.call("generate/run", {
+    scope: { connectionId: "src", namespace: "main" },
+    tables: [{ table: "gen_items", rows: 2 }],
+    prefix: "more_",
+  });
+  assert.equal(generatedAgain.inserted, 2);
+  const genIds = await sidecar.call("query/execute", { connectionId: "src", sql: "SELECT id FROM gen_items ORDER BY id" });
+  assert.deepEqual(genIds.rows.map((row) => cellText(row[0])), ["1", "2", "3", "4", "5"]);
+  const badGenerate = await sidecar.callError("generate/run", {
+    scope: { connectionId: "src", namespace: "main" },
+    tables: [],
+  });
+  assert.equal(badGenerate.code, -32602);
+  pass("generate/run inserts typed test rows and continues past failing tables");
+
+  const maskRun = await sidecar.call("mask/run", {
+    scope: { connectionId: "src", namespace: "main" },
+    tables: [{
+      table: "mask_users",
+      rules: [
+        { column: "name", rule: "fixed", value: "hidden" },
+        { column: "email", rule: "email" },
+        { column: "age", rule: "random" },
+        { column: "note", rule: "null" },
+        { column: "code", rule: "mask" },
+      ],
+    }],
+  });
+  assert.equal(maskRun.success, true);
+  assert.equal(maskRun.updated, 2);
+  const masked = await sidecar.call("query/execute", { connectionId: "src", sql: "SELECT id, name, email, age, note, code FROM mask_users ORDER BY id" });
+  assert.deepEqual(masked.rows.map((row) => cellText(row[1])), ["hidden", "hidden"]);
+  assert.equal(cellText(masked.rows[0][2]), "a***@example.com");
+  assert.equal(cellText(masked.rows[1][2]), "b***@test.org");
+  assert.notEqual(cellText(masked.rows[0][3]), "30");
+  assert.equal(cellText(masked.rows[0][4]), null);
+  assert.deepEqual(masked.rows.map((row) => cellText(row[5])), ["A***3", "X***9"]);
+  const maskBadCol = await sidecar.call("mask/run", {
+    scope: { connectionId: "src", namespace: "main" },
+    tables: [{ table: "mask_users", rules: [{ column: "missing_col", rule: "null" }] }],
+  });
+  assert.equal(maskBadCol.success, false);
+  assert.equal(maskBadCol.failed, 1);
+  const maskNoPk = await sidecar.call("mask/run", {
+    scope: { connectionId: "src", namespace: "main" },
+    tables: [{ table: "struct_view", rules: [{ column: "id", rule: "null" }] }],
+  });
+  assert.equal(maskNoPk.success, false);
+  pass("mask/run applies fixed, email, random, null and mask rules via primary keys");
+
+  const dict = await sidecar.call("dictionary/data", { scope: { connectionId: "src", namespace: "main" } });
+  assert.equal(dict.connection.dialect, "sqlite");
+  assert.equal(dict.namespace, "main");
+  assert.match(dict.connection.serverVersion, /SQLite/);
+  const dictXfer = dict.tables.find((table) => table.name === "xfer_new");
+  assert.ok(dictXfer);
+  assert.equal(dictXfer.rowCount, 2);
+  assert.deepEqual(dictXfer.columns.map((column) => column.name), ["id", "name", "qty"]);
+  assert.deepEqual(dictXfer.primaryKey, ["id"]);
+  assert.ok(dictXfer.indexes.some((index) => index.name === "idx_xfer_new_name"));
+  const dictFiltered = await sidecar.call("dictionary/data", {
+    scope: { connectionId: "src", namespace: "main" },
+    tables: ["mask_users", "gen_items"],
+  });
+  assert.deepEqual(dictFiltered.tables.map((table) => table.name).sort(), ["gen_items", "mask_users"]);
+  pass("dictionary/data returns tables, columns, keys and indexes");
+
+  const monitor = await sidecar.call("monitor/stats", { connectionId: "src" });
+  assert.equal(monitor.dialect, "sqlite");
+  assert.match(monitor.serverVersion, /SQLite/);
+  const metricKeys = monitor.metrics.map((metric) => metric.key);
+  for (const key of ["db_size", "table_count", "page_count", "page_size"]) {
+    assert.ok(metricKeys.includes(key), `missing metric ${key}`);
+  }
+  pass("monitor/stats reports server metrics");
+
+  const findEmail = await sidecar.call("search/objects", {
+    scope: { connectionId: "src", namespace: "main" },
+    keyword: "email",
+    scopes: ["table", "view", "column"],
+  });
+  assert.ok(findEmail.results.some((item) => item.objectType === "column" && item.table === "mask_users" && item.column === "email"));
+  const findTables = await sidecar.call("search/objects", {
+    scope: { connectionId: "src", namespace: "main" },
+    keyword: "xfer_",
+    scopes: ["table"],
+  });
+  assert.deepEqual(findTables.results.map((item) => item.table).sort(), ["xfer_exist", "xfer_new"]);
+  assert.ok(findTables.results.every((item) => item.objectType === "table"));
+  const findMissing = await sidecar.callError("search/objects", {
+    scope: { connectionId: "src", namespace: "main" },
+  });
+  assert.equal(findMissing.code, -32602);
+  pass("search/objects finds tables, views and columns by keyword");
 
   // ---- discard and expiry ----
   await sidecar.call("sync/discard", { diffId });

@@ -262,7 +262,7 @@ fn sqlite_column_def(column: &StructureColumn, inline_pk: bool) -> String {
 
 /// Build a CREATE TABLE statement for this structure using `dialect`.
 /// Indexes are emitted separately (see [`add_index_sql`]).
-fn create_table_sql(dialect: Dialect, ns: &str, table: &str, structure: &TableStructure) -> String {
+pub fn create_table_sql(dialect: Dialect, ns: &str, table: &str, structure: &TableStructure) -> String {
     let qualified = dialect.qualified(Some(ns), table);
     let mut parts: Vec<String> = Vec::new();
     let single_pk = structure.primary_key.len() == 1;
@@ -426,7 +426,7 @@ fn drop_index_sql(dialect: Dialect, ns: &str, table: &str, index: &StructureInde
     }
 }
 
-fn add_index_sql(dialect: Dialect, ns: &str, table: &str, index: &StructureIndex) -> String {
+pub fn add_index_sql(dialect: Dialect, ns: &str, table: &str, index: &StructureIndex) -> String {
     let columns: Vec<String> = index
         .columns
         .iter()

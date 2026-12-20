@@ -13,6 +13,7 @@ const ICON_PATHS = {
   ok: '<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',
   home: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',
   table: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M3 15h18"/><path d="M9 4v16"/>',
+  trash: '<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6"/><path d="M14 11v6"/>',
 };
 
 function icon(name) {
@@ -45,7 +46,8 @@ const state = {
   fatal: "",
   locale: "zh",
   lang: "zh",
-  view: "home", // home | wizard
+  view: "home", // home | wizard | tool
+  tool: "",
   mode: "data", // data | structure
   step: 1,
   connections: [],
@@ -311,6 +313,15 @@ async function refreshConnections(manual) {
   if (state.view === "wizard") {
     await Promise.all([ensureConnInfoForSide("source"), ensureConnInfoForSide("target")]);
     await Promise.all([ensureNamespaces("source"), ensureNamespaces("target")]);
+  } else if (state.view === "tool" && typeof toolScopeReady === "function") {
+    await ensureConnInfoForSide("source");
+    await ensureNamespaces("source");
+    if (state.tool === "transfer") {
+      await ensureConnInfoForSide("target");
+      await ensureNamespaces("target");
+    }
+    if (state.view === "tool") await toolScopeReady();
+    render();
   }
 }
 
@@ -454,6 +465,7 @@ async function loadSideTables(side) {
 // ---------------------------------------------------------------------------
 function goHome() {
   if (state.busy) return;
+  if (typeof leaveTool === "function") leaveTool();
   dropBatchesSilently();
   state.view = "home";
   state.modal = null;
@@ -465,6 +477,7 @@ function goHome() {
 }
 async function startTool(mode) {
   if (state.busy) return;
+  if (typeof leaveTool === "function") leaveTool();
   dropBatchesSilently();
   state.view = "wizard";
   state.mode = mode === "structure" ? "structure" : "data";
@@ -1575,6 +1588,13 @@ function renderHome() {
     icon("arrow") +
     "</button></div>" +
     "</div>" +
+    '<div class="tool-section"><div class="tool-section-head"><h2>' +
+    esc(t("toolSectionTitle")) +
+    '</h2><span class="hint">' +
+    esc(t("toolSectionHint")) +
+    '</span></div><div class="tool-mini-grid">' +
+    (typeof renderToolCards === "function" ? renderToolCards() : "") +
+    "</div></div>" +
     '<div class="home-foot">' +
     esc(t("homeHint")) +
     "</div>" +
@@ -3282,6 +3302,13 @@ function render() {
     renderToasts();
     return;
   }
+  if (state.view === "tool") {
+    html += renderToolView();
+    modalRoot.innerHTML = renderBusy();
+    app.innerHTML = html;
+    renderToasts();
+    return;
+  }
   const s = state.source;
   const g = state.target;
   const scopeText =
@@ -3342,6 +3369,10 @@ function render() {
 async function handleAct(el, event) {
   const act = el.dataset.act;
   if (state.busy && !["backdrop"].includes(act)) return;
+  if (typeof handleToolAct === "function") {
+    const handled = await handleToolAct(act, el, event);
+    if (handled) return;
+  }
   switch (act) {
     case "refresh":
       await refreshConnections(true);
@@ -3456,6 +3487,10 @@ async function handleAct(el, event) {
 
 async function handleChange(el) {
   const kind = el.dataset.change;
+  if (state.view === "tool" && typeof handleToolChange === "function") {
+    const handled = await handleToolChange(el);
+    if (handled) return;
+  }
   switch (kind) {
     case "side-conn":
       await onConnectionChange(el.dataset.side, el.value);
@@ -3575,6 +3610,7 @@ async function handleChange(el) {
 }
 function handleInput(el) {
   const kind = el.dataset.input;
+  if (state.view === "tool" && typeof handleToolInput === "function" && handleToolInput(el)) return;
   if (kind === "pair-condition") {
     const pair = state.pairs[Number(el.dataset.index)];
     if (!pair) return;
@@ -3584,6 +3620,7 @@ function handleInput(el) {
 }
 
 function onProgress(params) {
+  if (typeof onToolProgress === "function" && onToolProgress(params)) return;
   const b = state.busy;
   if (!b || !params) return;
   const kind = params.kind;
