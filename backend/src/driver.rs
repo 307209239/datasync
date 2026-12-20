@@ -7,6 +7,7 @@ use std::time::Duration;
 use serde_json::{json, Value as Json};
 
 use mysql::prelude::Queryable;
+use rusqlite::OptionalExtension;
 
 use crate::dialect::Dialect;
 use crate::value::canon_date;
@@ -93,7 +94,38 @@ pub struct Session {
     pub database: String,
     pub host: String,
     pub port: u16,
+    pub username: String,
     pub backend: Backend,
+}
+
+/// Full column definition used for structure comparison and DDL generation.
+#[derive(Debug, Clone)]
+pub struct StructureColumn {
+    pub name: String,
+    /// Dialect-specific full type, e.g. `varchar(32)`, `character varying(32)`.
+    pub data_type: String,
+    pub nullable: bool,
+    /// Default value as returned by the catalog. MySQL returns the raw value
+    /// without quotes; PostgreSQL/SQLite return a SQL expression.
+    pub default_value: Option<String>,
+    pub auto_increment: bool,
+    pub primary_key: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct StructureIndex {
+    pub name: String,
+    pub unique: bool,
+    pub columns: Vec<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct TableStructure {
+    pub columns: Vec<StructureColumn>,
+    pub primary_key: Vec<String>,
+    /// Constraint name of the primary key when the dialect exposes one (PostgreSQL).
+    pub primary_key_name: Option<String>,
+    pub indexes: Vec<StructureIndex>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -283,6 +315,7 @@ impl Session {
             database: spec.database.clone(),
             host: spec.host.clone(),
             port: spec.port,
+            username: spec.username.clone(),
             backend,
         })
     }
@@ -295,6 +328,7 @@ impl Session {
             "database": self.database,
             "host": self.host,
             "port": self.port,
+            "username": self.username,
         })
     }
 
@@ -600,6 +634,304 @@ impl Session {
                     })
                     .collect();
                 Ok(TableMeta { columns, primary_key })
+            }
+        }
+    }
+
+    /// Inspect the full column, primary key and index definition of a base table.
+    /// Returns an error if the object does not exist or is a view.
+    pub fn table_structure(&self, namespace: &str, table: &str) -> Result<TableStructure, String> {
+        let ns = self.effective_namespace(namespace)?;
+        match &self.backend {
+            Backend::MySql(pool) => {
+                let dialect = Dialect::MySql;
+                let sql = format!(
+                    "SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT, EXTRA \
+                     FROM information_schema.columns WHERE table_schema = {} AND table_name = {} \
+                     ORDER BY ORDINAL_POSITION",
+                    dialect.quote_string(&ns),
+                    dialect.quote_string(table)
+                );
+                let (_, rows) = mysql_raw(pool, &sql)?;
+                if rows.is_empty() {
+                    return Err(format!("Table not found: {ns}.{table}"));
+                }
+                let mut columns = Vec::with_capacity(rows.len());
+                for row in &rows {
+                    let extra = mv_string(&row[4]).unwrap_or_default().to_ascii_lowercase();
+                    columns.push(StructureColumn {
+                        name: mv_string(&row[0]).unwrap_or_default(),
+                        data_type: mv_string(&row[1]).unwrap_or_default().to_ascii_lowercase(),
+                        nullable: mv_string(&row[2])
+                            .map(|value| value.eq_ignore_ascii_case("YES"))
+                            .unwrap_or(false),
+                        default_value: mv_string(&row[3]),
+                        auto_increment: extra.contains("auto_increment"),
+                        primary_key: false,
+                    });
+                }
+                let pk_sql = format!(
+                    "SELECT COLUMN_NAME FROM information_schema.key_column_usage \
+                     WHERE table_schema = {} AND table_name = {} AND constraint_name = 'PRIMARY' \
+                     ORDER BY ORDINAL_POSITION",
+                    dialect.quote_string(&ns),
+                    dialect.quote_string(table)
+                );
+                let (_, pk_rows) = mysql_raw(pool, &pk_sql)?;
+                let primary_key: Vec<String> = pk_rows.iter().filter_map(|row| mv_string(&row[0])).collect();
+                for column in &mut columns {
+                    column.primary_key = primary_key.iter().any(|name| name.eq_ignore_ascii_case(&column.name));
+                }
+                let idx_sql = format!(
+                    "SELECT INDEX_NAME, NON_UNIQUE, COLUMN_NAME FROM information_schema.statistics \
+                     WHERE table_schema = {} AND table_name = {} AND INDEX_NAME <> 'PRIMARY' \
+                     ORDER BY INDEX_NAME, SEQ_IN_INDEX",
+                    dialect.quote_string(&ns),
+                    dialect.quote_string(table)
+                );
+                let (_, idx_rows) = mysql_raw(pool, &idx_sql)?;
+                let mut indexes: Vec<StructureIndex> = Vec::new();
+                for row in &idx_rows {
+                    let name = mv_string(&row[0]).unwrap_or_default();
+                    let unique = mv_string(&row[1]).map(|value| value == "0").unwrap_or(false);
+                    let Some(column) = mv_string(&row[2]) else { continue };
+                    match indexes.iter_mut().find(|index| index.name.eq_ignore_ascii_case(&name)) {
+                        Some(index) => {
+                            if !index.columns.iter().any(|item| item.eq_ignore_ascii_case(&column)) {
+                                index.columns.push(column);
+                            }
+                        }
+                        None => indexes.push(StructureIndex { name, unique, columns: vec![column] }),
+                    }
+                }
+                Ok(TableStructure { columns, primary_key, primary_key_name: None, indexes })
+            }
+            Backend::Postgres(client) => {
+                let dialect = Dialect::Postgres;
+                let qualified = dialect.qualified(Some(&ns), table);
+                let table_param = table.to_string();
+                let params: [&(dyn postgres::types::ToSql + Sync); 2] = [&ns, &table_param];
+                let mut guard = client
+                    .lock()
+                    .map_err(|_| "PostgreSQL connection lock poisoned".to_string())?;
+                let exists: Option<String> = guard
+                    .query_opt(
+                        "SELECT c.relname::text FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace \
+                         WHERE n.nspname = $1 AND c.relname = $2 AND c.relkind IN ('r', 'p')",
+                        &params,
+                    )
+                    .map_err(pg_err)?
+                    .map(|row| row.get(0));
+                if exists.is_none() {
+                    return Err(format!("Table not found: {ns}.{table}"));
+                }
+                let col_sql = "SELECT a.attname, pg_catalog.format_type(a.atttypid, a.atttypmod), a.attnotnull, \
+                                      pg_get_expr(ad.adbin, ad.adrelid), a.attidentity::text \
+                               FROM pg_attribute a \
+                               JOIN pg_class c ON c.oid = a.attrelid \
+                               JOIN pg_namespace n ON n.oid = c.relnamespace \
+                               LEFT JOIN pg_attrdef ad ON ad.adrelid = a.attrelid AND ad.adnum = a.attnum \
+                               WHERE n.nspname = $1 AND c.relname = $2 AND a.attnum > 0 AND NOT a.attisdropped \
+                               ORDER BY a.attnum";
+                let col_rows = guard.query(col_sql, &params).map_err(pg_err)?;
+                let mut columns = Vec::with_capacity(col_rows.len());
+                for row in &col_rows {
+                    let name: String = row.get(0);
+                    let data_type: String = row.get(1);
+                    let not_null: bool = row.get(2);
+                    let mut default_value: Option<String> = row.get(3);
+                    let identity: String = row.get::<usize, Option<String>>(4).unwrap_or_default();
+                    let auto_increment = !identity.is_empty()
+                        || default_value.as_deref().map(|value| value.trim_start().starts_with("nextval(")).unwrap_or(false);
+                    if auto_increment {
+                        default_value = None;
+                    }
+                    columns.push(StructureColumn {
+                        name,
+                        data_type,
+                        nullable: !not_null,
+                        default_value,
+                        auto_increment,
+                        primary_key: false,
+                    });
+                }
+                let pk_name: Option<String> = guard
+                    .query_opt(
+                        "SELECT con.conname::text FROM pg_constraint con \
+                         JOIN pg_class c ON c.oid = con.conrelid JOIN pg_namespace n ON n.oid = c.relnamespace \
+                         WHERE n.nspname = $1 AND c.relname = $2 AND con.contype = 'p'",
+                        &params,
+                    )
+                    .map_err(pg_err)?
+                    .map(|row| row.get(0));
+                let pk_sql = "SELECT a.attname FROM pg_index i \
+                              JOIN LATERAL unnest(i.indkey) WITH ORDINALITY AS k(attnum, ord) ON true \
+                              JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = k.attnum \
+                              WHERE i.indrelid = $1::regclass AND i.indisprimary ORDER BY k.ord";
+                let pk_rows = guard.query(pk_sql, &[&qualified]).map_err(pg_err)?;
+                let primary_key: Vec<String> = pk_rows.iter().map(|row| row.get::<usize, String>(0)).collect();
+                for column in &mut columns {
+                    column.primary_key = primary_key.iter().any(|name| name.eq_ignore_ascii_case(&column.name));
+                }
+                let idx_sql = "SELECT ic.relname::text, ix.indisunique, a.attname \
+                               FROM pg_index ix \
+                               JOIN pg_class ic ON ic.oid = ix.indexrelid \
+                               JOIN pg_class tc ON tc.oid = ix.indrelid \
+                               JOIN pg_namespace n ON n.oid = tc.relnamespace \
+                               JOIN LATERAL unnest(ix.indkey) WITH ORDINALITY AS k(attnum, ord) ON true \
+                               LEFT JOIN pg_attribute a ON a.attrelid = tc.oid AND a.attnum = k.attnum \
+                               WHERE n.nspname = $1 AND tc.relname = $2 AND NOT ix.indisprimary \
+                               ORDER BY ic.relname, k.ord";
+                let idx_rows = guard.query(idx_sql, &params).map_err(pg_err)?;
+                let mut indexes: Vec<StructureIndex> = Vec::new();
+                let mut index_unusable: Vec<String> = Vec::new();
+                for row in &idx_rows {
+                    let name: String = row.get(0);
+                    let unique: bool = row.get(1);
+                    let column: Option<String> = row.get(2);
+                    if index_unusable.iter().any(|item| item.eq_ignore_ascii_case(&name)) {
+                        continue;
+                    }
+                    let Some(column) = column else {
+                        index_unusable.push(name.clone());
+                        indexes.retain(|index| !index.name.eq_ignore_ascii_case(&name));
+                        continue;
+                    };
+                    match indexes.iter_mut().find(|index| index.name.eq_ignore_ascii_case(&name)) {
+                        Some(index) => index.columns.push(column),
+                        None => indexes.push(StructureIndex { name, unique, columns: vec![column] }),
+                    }
+                }
+                Ok(TableStructure { columns, primary_key, primary_key_name: pk_name, indexes })
+            }
+            Backend::Sqlite(conn) => {
+                let dialect = Dialect::Sqlite;
+                let guard = conn.lock().map_err(|_| "SQLite connection lock poisoned".to_string())?;
+                let ns_ident = dialect.quote_ident(&ns);
+                let master = format!("{ns_ident}.sqlite_master");
+                let object_type: Option<String> = guard
+                    .query_row(
+                        &format!("SELECT type FROM {master} WHERE name = ?1 LIMIT 1"),
+                        [table],
+                        |row| row.get(0),
+                    )
+                    .optional()
+                    .map_err(sqlite_err)?;
+                match object_type.as_deref() {
+                    Some("table") => {}
+                    Some("view") => {
+                        return Err(format!("{ns}.{table} is a view; structure sync only supports tables"))
+                    }
+                    _ => return Err(format!("Table not found: {ns}.{table}")),
+                }
+                let create_sql: Option<String> = guard
+                    .query_row(
+                        &format!("SELECT sql FROM {master} WHERE type = 'table' AND name = ?1"),
+                        [table],
+                        |row| row.get(0),
+                    )
+                    .optional()
+                    .map_err(sqlite_err)?;
+                let has_autoinc = create_sql
+                    .as_deref()
+                    .map(|sql| sql.to_ascii_uppercase().contains("AUTOINCREMENT"))
+                    .unwrap_or(false);
+                let mut stmt = guard
+                    .prepare(&format!("PRAGMA {ns_ident}.table_info({})", dialect.quote_ident(table)))
+                    .map_err(sqlite_err)?;
+                let mapped = stmt
+                    .query_map([], |row| {
+                        Ok((
+                            row.get::<usize, String>(1)?,
+                            row.get::<usize, Option<String>>(2)?.unwrap_or_default(),
+                            row.get::<usize, i64>(3)?,
+                            row.get::<usize, Option<String>>(4)?,
+                            row.get::<usize, i64>(5)?,
+                        ))
+                    })
+                    .map_err(sqlite_err)?;
+                let mut raw_columns = Vec::new();
+                for item in mapped {
+                    raw_columns.push(item.map_err(sqlite_err)?);
+                }
+                if raw_columns.is_empty() {
+                    return Err(format!("Table not found: {ns}.{table}"));
+                }
+                let mut pk_columns: Vec<(i64, String)> = raw_columns
+                    .iter()
+                    .filter(|column| column.4 > 0)
+                    .map(|column| (column.4, column.0.clone()))
+                    .collect();
+                pk_columns.sort_by_key(|(position, _)| *position);
+                let primary_key: Vec<String> = pk_columns.into_iter().map(|(_, name)| name).collect();
+                let single_integer_pk = primary_key.len() == 1
+                    && raw_columns
+                        .iter()
+                        .find(|column| column.0.eq_ignore_ascii_case(&primary_key[0]))
+                        .map(|column| column.1.trim().eq_ignore_ascii_case("integer"))
+                        .unwrap_or(false);
+                let columns = raw_columns
+                    .into_iter()
+                    .map(|(name, data_type, notnull, default_value, pk)| {
+                        let is_pk = pk > 0;
+                        let auto_increment = has_autoinc && single_integer_pk && is_pk;
+                        StructureColumn {
+                            name,
+                            data_type,
+                            nullable: notnull == 0,
+                            default_value,
+                            auto_increment,
+                            primary_key: is_pk,
+                        }
+                    })
+                    .collect();
+                let mut raw_indexes: Vec<(String, bool, bool)> = Vec::new();
+                {
+                    let mut list_stmt = guard
+                        .prepare(&format!("PRAGMA {ns_ident}.index_list({})", dialect.quote_ident(table)))
+                        .map_err(sqlite_err)?;
+                    let listed = list_stmt
+                        .query_map([], |row| {
+                            Ok((
+                                row.get::<usize, String>(1)?,
+                                row.get::<usize, i64>(2)? != 0,
+                                row.get::<usize, String>(3)?,
+                                row.get::<usize, i64>(4).unwrap_or(0) != 0,
+                            ))
+                        })
+                        .map_err(sqlite_err)?;
+                    for item in listed {
+                        let (name, unique, origin, partial) = item.map_err(sqlite_err)?;
+                        if origin != "c" || partial {
+                            continue;
+                        }
+                        raw_indexes.push((name, unique, partial));
+                    }
+                }
+                let mut indexes = Vec::new();
+                for (name, unique, _) in raw_indexes {
+                    let mut info_stmt = guard
+                        .prepare(&format!("PRAGMA {ns_ident}.index_info({})", dialect.quote_ident(&name)))
+                        .map_err(sqlite_err)?;
+                    let infos = info_stmt
+                        .query_map([], |row| row.get::<usize, Option<String>>(2))
+                        .map_err(sqlite_err)?;
+                    let mut index_columns: Vec<String> = Vec::new();
+                    let mut usable = true;
+                    for item in infos {
+                        match item.map_err(sqlite_err)? {
+                            Some(column) => index_columns.push(column),
+                            None => {
+                                usable = false;
+                                break;
+                            }
+                        }
+                    }
+                    if usable && !index_columns.is_empty() {
+                        indexes.push(StructureIndex { name, unique, columns: index_columns });
+                    }
+                }
+                Ok(TableStructure { columns, primary_key, primary_key_name: None, indexes })
             }
         }
     }

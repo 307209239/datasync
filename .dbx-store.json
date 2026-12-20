@@ -1,14 +1,14 @@
 {
   "name": "DBX Data Sync",
-  "description": "Compare and synchronize data across multiple tables between databases, like Navicat Data Synchronization.",
+  "description": "Batch-sync multiple tables of data or compare and deploy table structure changes (columns, primary keys, indexes) between two connections.",
   "icon": "assets/plugin.svg",
   "license": "Apache-2.0",
-  "releaseNotes": "Multi-table batch sync: select and pair multiple source / target tables at once, per-table column mapping and match keys, batch compare with diffs and selected counts across tables, per-table result cards and error reporting, combined SQL preview grouped by table, single confirmation and execution across tables (independent per-table transaction with rollback or savepoint-based continue-on-error), overall execution progress and per-table report.",
+  "releaseNotes": "Navicat-style tool launcher and Structure Sync (0.3.0): pick Data Sync or Structure Sync from a new home screen; the redesigned step-by-step wizards share the same connection/source/target picker. Data Sync adds paired-table mapping with field/key tabs, dual-pane row diff preview with paging, deploy-script view with SQL highlighting and message log. Structure Sync compares tables, columns (type, nullable, default, auto-increment, primary key), primary keys and secondary indexes, generates CREATE / ALTER / DROP DDL per target dialect (MySQL, PostgreSQL, SQLite incl. table rebuild and data copy), previews and deploys DDL per table with warnings for unsupported attributes.",
   "localizations": {
     "zh-CN": {
       "name": "DBX 数据同步",
-      "description": "一次对比并同步两个数据库中的多张表数据，类似 Navicat 的数据同步功能。支持 MySQL / MariaDB、PostgreSQL 与 SQLite。",
-      "releaseNotes": "多表批量同步：一次勾选并配对多张源表与目标表；逐表列映射与匹配键；批量比对并汇总各表差异与勾选数；按表结果卡片与错误提示；按表分组的合并 SQL 预览；一次确认并跨表执行（每表独立事务，失败回滚或保存点续跑）；总进度与逐表执行报告。"
+      "description": "对比并同步两个数据库之间的多表数据或表结构（列、主键、索引），首页选择数据同步或结构同步，类似 Navicat。",
+      "releaseNotes": "首页选择工具与结构同步（0.3.0）：新增首页，可选择「数据同步」或「结构同步」；统一的分步向导（选择源与目标 → 选择表 → 比较结果 → 部署）。数据同步支持逐表映射（字段映射 / 键映射弹窗）、双栏差异预览与分页、部署脚本高亮与消息日志。结构同步比较表、列（类型、可空、默认值、自增、主键）、主键与二级索引，按目标方言生成 CREATE / ALTER / DROP 语句（MySQL、PostgreSQL、SQLite 含重建表并保留数据），逐表预览并部署 DDL，同时提示不支持的属性。"
     }
   }
 }

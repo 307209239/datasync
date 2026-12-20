@@ -133,6 +133,18 @@ seed(
   INSERT INTO batch_good VALUES (1, 'new');
   CREATE TABLE batch_fail (id INTEGER PRIMARY KEY, email TEXT);
   INSERT INTO batch_fail VALUES (1, 'dup@x.com'), (3, 'new3@x.com');
+  CREATE TABLE struct_same (id INTEGER PRIMARY KEY, name TEXT NOT NULL);
+  CREATE INDEX idx_struct_same_name ON struct_same (name);
+  CREATE TABLE struct_add (id INTEGER PRIMARY KEY, name TEXT, qty INTEGER DEFAULT 5);
+  CREATE INDEX idx_struct_add_name ON struct_add (name);
+  CREATE INDEX idx_struct_add_qty ON struct_add (qty);
+  CREATE TABLE struct_create (id INTEGER PRIMARY KEY, title TEXT NOT NULL, score REAL DEFAULT 0);
+  CREATE INDEX idx_struct_create_title ON struct_create (title);
+  CREATE TABLE struct_rebuild (id INTEGER PRIMARY KEY, code TEXT NOT NULL DEFAULT 'x', extra TEXT);
+  CREATE INDEX idx_struct_rebuild_code ON struct_rebuild (code);
+  CREATE TABLE struct_bad (id INTEGER PRIMARY KEY, req TEXT NOT NULL);
+  CREATE TABLE struct_bad2 (id INTEGER PRIMARY KEY);
+  CREATE VIEW struct_view AS SELECT id FROM users;
   `,
 );
 
@@ -162,6 +174,17 @@ seed(
   INSERT INTO batch_good VALUES (1, 'old');
   CREATE TABLE batch_fail (id INTEGER PRIMARY KEY, email TEXT UNIQUE);
   INSERT INTO batch_fail VALUES (1, 'old@x.com'), (2, 'dup@x.com'), (3, 'old3@x.com');
+  CREATE TABLE struct_same (id INTEGER PRIMARY KEY, name TEXT NOT NULL);
+  CREATE INDEX idx_struct_same_name ON struct_same (name);
+  CREATE TABLE struct_add (id INTEGER PRIMARY KEY, name TEXT, legacy TEXT);
+  CREATE INDEX idx_struct_add_legacy ON struct_add (legacy);
+  CREATE TABLE struct_drop (id INTEGER PRIMARY KEY, legacy TEXT);
+  CREATE TABLE struct_rebuild (id INTEGER PRIMARY KEY, code INTEGER, extra TEXT);
+  INSERT INTO struct_rebuild VALUES (1, 7, 'keep');
+  CREATE INDEX idx_struct_rebuild_code ON struct_rebuild (code);
+  CREATE TABLE struct_bad (id INTEGER PRIMARY KEY);
+  INSERT INTO struct_bad VALUES (1);
+  CREATE VIEW struct_view AS SELECT id FROM users;
   `,
 );
 
@@ -180,7 +203,7 @@ try {
     host: { protocolVersions: [1], hostApiVersion: "1.0" },
   });
   assert.equal(init.protocolVersion, 1);
-  assert.deepEqual(init.plugin, { id: "com.dbxsync.datasync", version: "0.2.0" });
+  assert.deepEqual(init.plugin, { id: "com.dbxsync.datasync", version: "0.3.0" });
   assert.ok(init.capabilities.includes("connections"));
   pass("plugin/initialize handshake");
 
@@ -765,6 +788,195 @@ try {
   assert.equal(expiredBatch.code, -32000);
   assert.match(expiredBatch.message, /expired/i);
   pass("batch validation, discard and expiry");
+
+  // ---- connection info ----
+  const srcInfo = await sidecar.call("sync/connection_info", { connectionId: "src" });
+  assert.equal(srcInfo.id, "src");
+  assert.equal(srcInfo.dialect, "sqlite");
+  assert.equal(srcInfo.database, sourcePath);
+  assert.match(srcInfo.serverVersion, /SQLite/);
+  pass("sync/connection_info returns server details");
+
+  // ---- structure sync (SQLite) ----
+  const structScope = {
+    source: { connectionId: "src", namespace: "main" },
+    target: { connectionId: "dst", namespace: "main" },
+  };
+  const structNames = [
+    "struct_same",
+    "struct_add",
+    "struct_drop",
+    "struct_create",
+    "struct_rebuild",
+    "struct_bad",
+    "struct_bad2",
+    "struct_view",
+  ];
+  const structure = await sidecar.call("structure/compare", { ...structScope, tables: structNames });
+  assert.equal(structure.summary.tables, 8);
+  assert.equal(structure.summary.compared, 7);
+  assert.equal(structure.summary.failed, 1);
+  assert.equal(structure.summary.changedTables, 6);
+  const structByName = (name) => structure.entries.find((entry) => entry.name === name);
+
+  const sameEntry = structByName("struct_same");
+  assert.equal(sameEntry.status, "ok");
+  assert.equal(sameEntry.hasChanges, false);
+  assert.equal(sameEntry.selected, false);
+  assert.equal(sameEntry.statements.length, 0);
+  assert.equal(sameEntry.counts.same, 4);
+
+  const addEntry = structByName("struct_add");
+  assert.deepEqual(addEntry.counts, { create: 3, drop: 2, modify: 0, same: 3 });
+  assert.equal(addEntry.selected, true);
+  const addSqls = addEntry.statements.map((statement) => statement.sql);
+  assert.ok(addSqls.some((sql) => sql.includes('ADD COLUMN "qty" INTEGER DEFAULT 5')));
+  assert.ok(addSqls.some((sql) => sql === 'ALTER TABLE "main"."struct_add" DROP COLUMN "legacy";'));
+  assert.ok(addSqls.indexOf('DROP INDEX "main"."idx_struct_add_legacy";') < addSqls.indexOf('ALTER TABLE "main"."struct_add" DROP COLUMN "legacy";'));
+  assert.ok(addSqls.some((sql) => sql === 'CREATE INDEX "main"."idx_struct_add_name" ON "struct_add" ("name");'));
+  assert.ok(addSqls.some((sql) => sql === 'CREATE INDEX "main"."idx_struct_add_qty" ON "struct_add" ("qty");'));
+
+  const dropEntry = structByName("struct_drop");
+  assert.equal(dropEntry.sourceTable, null);
+  assert.equal(dropEntry.targetTable.table, "struct_drop");
+  assert.equal(dropEntry.counts.drop, 1);
+  assert.deepEqual(dropEntry.statements.map((statement) => statement.sql), ['DROP TABLE "main"."struct_drop";']);
+
+  const createEntry = structByName("struct_create");
+  assert.equal(createEntry.targetTable, null);
+  assert.equal(createEntry.sourceTable.table, "struct_create");
+  assert.equal(createEntry.counts.create, 1);
+  assert.equal(createEntry.selected, true);
+  assert.match(createEntry.statements[0].sql, /^CREATE TABLE "main"\."struct_create" \(/);
+  assert.ok(createEntry.statements[0].sql.includes('"title" TEXT NOT NULL'));
+  assert.ok(createEntry.statements[0].sql.includes('"score" REAL DEFAULT 0'));
+  assert.ok(createEntry.statements.some((statement) => statement.sql === 'CREATE INDEX "main"."idx_struct_create_title" ON "struct_create" ("title");'));
+
+  const rebuildEntry = structByName("struct_rebuild");
+  assert.equal(rebuildEntry.counts.modify, 1);
+  assert.equal(rebuildEntry.selected, true);
+  const rebuildSqls = rebuildEntry.statements.map((statement) => statement.sql);
+  assert.ok(rebuildSqls[0].includes('DROP TABLE IF EXISTS "main"."struct_rebuild__dbxsync_new";'));
+  assert.ok(rebuildSqls.some((sql) => /^CREATE TABLE "main"\."struct_rebuild__dbxsync_new"/.test(sql)));
+  assert.ok(rebuildSqls.some((sql) => sql.startsWith('INSERT INTO "main"."struct_rebuild__dbxsync_new"')));
+  assert.ok(rebuildSqls.includes('DROP TABLE "main"."struct_rebuild";'));
+  assert.ok(rebuildSqls.some((sql) => sql.includes('RENAME TO "struct_rebuild";')));
+  assert.ok(rebuildSqls.some((sql) => sql.includes('CREATE INDEX "main"."idx_struct_rebuild_code"')));
+  assert.ok(rebuildEntry.warnings.some((warning) => warning.includes("重建表")));
+
+  const badEntry = structByName("struct_bad");
+  assert.equal(badEntry.counts.create, 1);
+  assert.ok(badEntry.statements[0].sql.includes('ADD COLUMN "req" TEXT NOT NULL'));
+
+  const bad2Entry = structByName("struct_bad2");
+  assert.equal(bad2Entry.counts.create, 1);
+  assert.equal(bad2Entry.targetTable, null);
+
+  const viewEntry = structByName("struct_view");
+  assert.equal(viewEntry.status, "error");
+  assert.match(viewEntry.error, /视图|view/i);
+  assert.equal(viewEntry.selected, false);
+  assert.equal(structure.entries.filter((entry) => entry.selected).length, 6);
+  pass("structure/compare explains table, column, primary key and index differences");
+
+  const fullStructPreview = await sidecar.call("structure/preview", { batchId: structure.batchId });
+  assert.equal(fullStructPreview.sections.length, 6);
+  assert.equal(fullStructPreview.totalStatements, 16);
+  assert.match(fullStructPreview.sql, /-- main\.struct_add \(5 statement\(s\)\)/);
+  assert.match(fullStructPreview.sql, /-- main\.struct_create \(2 statement\(s\)\)/);
+  assert.match(fullStructPreview.sql, /DROP TABLE "main"\."struct_drop";/);
+  assert.equal(fullStructPreview.dialect, "sqlite");
+
+  const toggled = await sidecar.call("structure/select", { batchId: structure.batchId, index: 1, selected: false });
+  assert.equal(toggled.selected, false);
+  const partialStructPreview = await sidecar.call("structure/preview", { batchId: structure.batchId });
+  assert.equal(partialStructPreview.sections.length, 5);
+  assert.equal(partialStructPreview.totalStatements, 11);
+  const sameSelect = await sidecar.call("structure/select", { batchId: structure.batchId, index: 0, selected: true });
+  assert.equal(sameSelect.selected, false);
+  const badSelect = await sidecar.callError("structure/select", { batchId: structure.batchId, index: 99, selected: true });
+  assert.equal(badSelect.code, -32602);
+  await sidecar.call("structure/select", { batchId: structure.batchId, index: 1, selected: true });
+  pass("structure/select toggles tables in the deployment script");
+
+  const deploy = await sidecar.call("structure/execute", { batchId: structure.batchId });
+  assert.equal(deploy.success, false);
+  assert.equal(deploy.total, 16);
+  assert.equal(deploy.executed, 15);
+  assert.equal(deploy.failed, 1);
+  assert.equal(deploy.rolledBack, true);
+  assert.equal(deploy.tables.length, 6);
+  const failedReport = deploy.tables.find((table) => table.table === "main.struct_bad");
+  assert.equal(failedReport.success, false);
+  assert.equal(failedReport.rolledBack, true);
+  assert.equal(failedReport.errors.length, 1);
+  assert.match(failedReport.errors[0].message, /NOT NULL/i);
+  const okReport = deploy.tables.find((table) => table.table === "main.struct_bad2");
+  assert.equal(okReport.success, true);
+  assert.equal(okReport.executed, 1);
+  const rebuildReport = deploy.tables.find((table) => table.table === "main.struct_rebuild");
+  assert.equal(rebuildReport.success, true);
+  assert.equal(rebuildReport.executed, 6);
+
+  let structDb = new DatabaseSync(targetPath);
+  const tableExists = (name) =>
+    structDb.prepare("SELECT count(*) AS c FROM sqlite_master WHERE type = 'table' AND name = ?").get(name).c;
+  assert.equal(tableExists("struct_drop"), 0);
+  assert.equal(tableExists("struct_create"), 1);
+  assert.equal(tableExists("struct_bad2"), 1);
+  assert.deepEqual(
+    structDb.prepare("PRAGMA table_info(struct_create)").all().map((row) => row.name),
+    ["id", "title", "score"],
+  );
+  const createdTitle = structDb.prepare("PRAGMA table_info(struct_create)").all().find((row) => row.name === "title");
+  assert.equal(createdTitle.notnull, 1);
+  assert.deepEqual(
+    structDb.prepare("PRAGMA index_list(struct_create)").all().map((row) => row.name),
+    ["idx_struct_create_title"],
+  );
+  assert.deepEqual(
+    structDb.prepare("PRAGMA table_info(struct_add)").all().map((row) => row.name),
+    ["id", "name", "qty"],
+  );
+  assert.deepEqual(
+    structDb.prepare("PRAGMA index_list(struct_add)").all().map((row) => row.name).sort(),
+    ["idx_struct_add_name", "idx_struct_add_qty"],
+  );
+  const rebuilt = structDb.prepare("SELECT id, code, typeof(code) AS kind, extra FROM struct_rebuild").get();
+  assert.deepEqual({ ...rebuilt }, { id: 1, code: "7", kind: "text", extra: "keep" });
+  const rebuiltSql = structDb.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'struct_rebuild'").get().sql;
+  assert.match(rebuiltSql, /"code" TEXT NOT NULL DEFAULT 'x'/i);
+  assert.deepEqual(
+    structDb.prepare("PRAGMA index_list(struct_rebuild)").all().map((row) => row.name),
+    ["idx_struct_rebuild_code"],
+  );
+  assert.deepEqual(
+    structDb.prepare("PRAGMA table_info(struct_bad)").all().map((row) => row.name),
+    ["id"],
+  );
+  structDb.close();
+  pass("structure/execute deploys DDL per table and isolates failures");
+
+  const emptyDeploy = await sidecar.call("structure/execute", { batchId: structure.batchId });
+  assert.equal(emptyDeploy.total, 0);
+  assert.deepEqual(emptyDeploy.tables, []);
+  assert.equal(emptyDeploy.success, true);
+  pass("structure/execute skips already executed batches");
+
+  const emptyStruct = await sidecar.callError("structure/compare", { ...structScope, tables: [] });
+  assert.equal(emptyStruct.code, -32602);
+  const dupStruct = await sidecar.callError("structure/compare", {
+    ...structScope,
+    tables: ["struct_same", "STRUCT_SAME"],
+  });
+  assert.equal(dupStruct.code, -32602);
+  const missingScope = await sidecar.callError("structure/compare", { tables: ["struct_same"] });
+  assert.equal(missingScope.code, -32602);
+  await sidecar.call("structure/discard", { batchId: structure.batchId });
+  const expiredStruct = await sidecar.callError("structure/preview", { batchId: structure.batchId });
+  assert.equal(expiredStruct.code, -32000);
+  assert.match(expiredStruct.message, /expired/i);
+  pass("structure validation, discard and expiry");
 
   // ---- discard and expiry ----
   await sidecar.call("sync/discard", { diffId });

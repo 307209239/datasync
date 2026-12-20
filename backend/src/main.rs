@@ -8,6 +8,7 @@ mod dialect;
 mod diff;
 mod driver;
 mod sqlgen;
+mod structure;
 mod value;
 
 use std::cell::Cell as StdCell;
@@ -29,6 +30,8 @@ const PLUGIN_ID: &str = "com.dbxsync.datasync";
 const MAX_DIFFS: usize = 64;
 const MAX_BATCHES: usize = 8;
 const MAX_TABLES_PER_SYNC: usize = 20;
+const MAX_STRUCT_ENTRIES: usize = 100;
+const MAX_STRUCT_BATCHES: usize = 8;
 const DEFAULT_MAX_ROWS: usize = 100_000;
 const HARD_MAX_ROWS: usize = 1_000_000;
 const MAX_REPORTED_ERRORS: usize = 100;
@@ -94,11 +97,59 @@ impl BatchStore {
     }
 }
 
+struct StructureEntry {
+    index: usize,
+    requested_name: String,
+    source_table: Option<Json>,
+    target_table: Option<Json>,
+    source_label: Option<String>,
+    target_label: Option<String>,
+    target_connection_id: String,
+    error: Option<String>,
+    selected: bool,
+    executed: bool,
+    elapsed_ms: u64,
+    diff: Option<structure::StructureDiff>,
+}
+
+struct StructureBatch {
+    entries: Vec<StructureEntry>,
+}
+
+/// Keeps structure comparison batches in memory (LRU eviction by batch count).
+#[derive(Default)]
+struct StructureBatchStore {
+    map: HashMap<String, Arc<Mutex<StructureBatch>>>,
+    order: VecDeque<String>,
+}
+
+impl StructureBatchStore {
+    fn insert(&mut self, id: String, batch: Arc<Mutex<StructureBatch>>) {
+        while self.order.len() >= MAX_STRUCT_BATCHES {
+            if let Some(oldest) = self.order.pop_front() {
+                self.map.remove(&oldest);
+            }
+        }
+        self.order.push_back(id.clone());
+        self.map.insert(id, batch);
+    }
+
+    fn get(&self, id: &str) -> Option<Arc<Mutex<StructureBatch>>> {
+        self.map.get(id).cloned()
+    }
+
+    fn remove(&mut self, id: &str) -> Option<Arc<Mutex<StructureBatch>>> {
+        self.order.retain(|item| item != id);
+        self.map.remove(id)
+    }
+}
+
 #[derive(Default)]
 struct Plugin {
     sessions: Mutex<HashMap<String, Arc<Session>>>,
     diffs: Mutex<DiffStore>,
     batches: Mutex<BatchStore>,
+    structure_batches: Mutex<StructureBatchStore>,
     seq: AtomicU64,
 }
 
@@ -227,6 +278,54 @@ fn auto_map_pairs(source: &TableMeta, target: &TableMeta) -> Vec<(String, String
             && target.columns.iter().any(|column| &column.name == target_name)
     });
     pairs
+}
+
+fn parse_scope(value: Option<&Json>, label: &str) -> Result<(String, String), PluginError> {
+    let object = value
+        .and_then(Json::as_object)
+        .ok_or_else(|| bad_request(format!("Missing '{label}' selection")))?;
+    let connection_id = object
+        .get("connectionId")
+        .and_then(Json::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| bad_request(format!("{label}.connectionId is required")))?;
+    let namespace = object
+        .get("namespace")
+        .and_then(Json::as_str)
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    Ok((connection_id.to_string(), namespace))
+}
+
+fn structure_entry_json(entry: &StructureEntry) -> Json {
+    let diff = entry.diff.as_ref();
+    json!({
+        "index": entry.index,
+        "name": entry.requested_name.clone(),
+        "status": if diff.is_some() { "ok" } else { "error" },
+        "error": entry.error.clone(),
+        "sourceTable": entry.source_table.clone(),
+        "targetTable": entry.target_table.clone(),
+        "sourceLabel": entry.source_label.clone(),
+        "targetLabel": entry.target_label.clone(),
+        "dialect": diff.map(|item| item.dialect.as_str()),
+        "selected": entry.selected,
+        "executed": entry.executed,
+        "elapsedMs": entry.elapsed_ms,
+        "counts": diff.map(|item| item.counts.to_json()),
+        "hasChanges": diff.map(|item| item.counts.changes() > 0).unwrap_or(false),
+        "changes": diff
+            .map(|item| item.changes.iter().map(|change| change.to_json()).collect::<Vec<_>>())
+            .unwrap_or_default(),
+        "statements": diff
+            .map(|item| item.statements.iter().map(|statement| statement.to_json()).collect::<Vec<_>>())
+            .unwrap_or_default(),
+        "sourceStructure": diff.and_then(|item| item.source.as_ref().map(structure::structure_json)),
+        "targetStructure": diff.and_then(|item| item.target.as_ref().map(structure::structure_json)),
+        "warnings": diff.map(|item| item.warnings.clone()).unwrap_or_default(),
+    })
 }
 
 struct BatchWork {
@@ -1284,6 +1383,572 @@ impl Plugin {
         Ok(json!({ "discarded": true }))
     }
 
+    fn structure_batch(&self, batch_id: &str) -> Result<Arc<Mutex<StructureBatch>>, PluginError> {
+        let batches = self
+            .structure_batches
+            .lock()
+            .map_err(|_| failed("Structure batch store is poisoned"))?;
+        batches
+            .get(batch_id)
+            .ok_or_else(|| failed("The structure comparison has expired. Please compare the tables again."))
+    }
+
+    fn handle_connection_info(&self, params: &Json) -> Result<Json, PluginError> {
+        let connection_id = required_str(params, "connectionId")?;
+        let session = self.require_session(&connection_id)?;
+        let mut value = session.to_json();
+        let version = session.server_info().unwrap_or_default();
+        if let Some(object) = value.as_object_mut() {
+            object.insert("serverVersion".to_string(), json!(version));
+        }
+        Ok(value)
+    }
+
+    fn handle_structure_compare(
+        &self,
+        params: &Json,
+        emitter: &PluginEmitter,
+    ) -> Result<Json, PluginError> {
+        let started = Instant::now();
+        let (source_conn, source_ns_param) = parse_scope(params.get("source"), "source")?;
+        let (target_conn, target_ns_param) = parse_scope(params.get("target"), "target")?;
+        let tables = params
+            .get("tables")
+            .and_then(Json::as_array)
+            .ok_or_else(|| bad_request("'tables' must be an array of table names"))?;
+        if tables.is_empty() {
+            return Err(bad_request("Select at least one table to compare"));
+        }
+        if tables.len() > MAX_STRUCT_ENTRIES {
+            return Err(bad_request(format!(
+                "At most {MAX_STRUCT_ENTRIES} tables can be compared at once"
+            )));
+        }
+        let mut names: Vec<String> = Vec::with_capacity(tables.len());
+        for item in tables {
+            let name = item
+                .as_str()
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .ok_or_else(|| bad_request("Each table name must be a non-empty string"))?
+                .to_string();
+            if names.iter().any(|existing| existing.eq_ignore_ascii_case(&name)) {
+                return Err(bad_request(format!(
+                    "Duplicate table in structure comparison: {name}"
+                )));
+            }
+            names.push(name);
+        }
+        let source_session = self.require_session(&source_conn)?;
+        let target_session = self.require_session(&target_conn)?;
+        let source_ns = source_session
+            .effective_namespace(&source_ns_param)
+            .map_err(failed)?;
+        let target_ns = target_session
+            .effective_namespace(&target_ns_param)
+            .map_err(failed)?;
+        let source_dialect = source_session.dialect;
+        let target_dialect = target_session.dialect;
+        let source_kinds: HashMap<String, (String, String)> = source_session
+            .list_tables(&source_ns)
+            .map_err(failed)?
+            .into_iter()
+            .map(|item| (item.name.to_lowercase(), (item.name, item.kind)))
+            .collect();
+        let target_kinds: HashMap<String, (String, String)> = target_session
+            .list_tables(&target_ns)
+            .map_err(failed)?
+            .into_iter()
+            .map(|item| (item.name.to_lowercase(), (item.name, item.kind)))
+            .collect();
+        let seq = self.seq.fetch_add(1, Ordering::Relaxed) + 1;
+        let batch_id = format!("struct-{seq}");
+        let total = names.len();
+        let mut entries: Vec<StructureEntry> = Vec::with_capacity(total);
+        for (index, requested) in names.iter().enumerate() {
+            let entry_started = Instant::now();
+            let key = requested.to_lowercase();
+            let source_found = source_kinds.get(&key).cloned();
+            let target_found = target_kinds.get(&key).cloned();
+            let source_ref_json = source_found.as_ref().map(|(name, _)| {
+                json!({
+                    "connectionId": source_conn.clone(),
+                    "namespace": source_ns.clone(),
+                    "table": name,
+                })
+            });
+            let target_ref_json = target_found.as_ref().map(|(name, _)| {
+                json!({
+                    "connectionId": target_conn.clone(),
+                    "namespace": target_ns.clone(),
+                    "table": name,
+                })
+            });
+            let source_label = source_found
+                .as_ref()
+                .map(|(name, _)| format!("{source_ns}.{name}"));
+            let mut target_label = target_found
+                .as_ref()
+                .map(|(name, _)| format!("{target_ns}.{name}"));
+
+            let mut error: Option<String> = None;
+            let mut diff: Option<structure::StructureDiff> = None;
+            let source_is_view = source_found
+                .as_ref()
+                .map(|(_, kind)| kind == "view")
+                .unwrap_or(false);
+            let target_is_view = target_found
+                .as_ref()
+                .map(|(_, kind)| kind == "view")
+                .unwrap_or(false);
+            if source_found.is_none() && target_found.is_none() {
+                error = Some(format!("表在源库与目标库中都不存在：{requested}"));
+            } else if source_is_view || target_is_view {
+                error = Some(format!("仅支持普通表的结构同步，视图不受支持：{requested}"));
+            } else {
+                let source_structure = match &source_found {
+                    Some((name, _)) => match source_session.table_structure(&source_ns, name) {
+                        Ok(structure) => Some(structure),
+                        Err(message) => {
+                            error = Some(message);
+                            None
+                        }
+                    },
+                    None => None,
+                };
+                let target_structure = if error.is_none() {
+                    match &target_found {
+                        Some((name, _)) => match target_session.table_structure(&target_ns, name) {
+                            Ok(structure) => Some(structure),
+                            Err(message) => {
+                                error = Some(message);
+                                None
+                            }
+                        },
+                        None => None,
+                    }
+                } else {
+                    None
+                };
+                if error.is_none() {
+                    let ddl_table = match &target_found {
+                        Some((name, _)) => name.clone(),
+                        None => source_found
+                            .as_ref()
+                            .map(|(name, _)| name.clone())
+                            .unwrap_or_else(|| requested.clone()),
+                    };
+                    if target_label.is_none() {
+                        target_label = Some(format!("{target_ns}.{ddl_table}"));
+                    }
+                    match structure::compare(
+                        target_dialect,
+                        &target_ns,
+                        &ddl_table,
+                        source_structure.as_ref(),
+                        target_structure.as_ref(),
+                    ) {
+                        Ok(mut computed) => {
+                            if source_found.is_some()
+                                && target_found.is_some()
+                                && source_dialect != target_dialect
+                            {
+                                computed.warnings.insert(
+                                    0,
+                                    "源与目标数据库类型不同：DDL 按目标方言生成，列类型沿用源定义，请仔细核对脚本"
+                                        .to_string(),
+                                );
+                            }
+                            diff = Some(computed);
+                        }
+                        Err(message) => error = Some(message),
+                    }
+                }
+            }
+            let selected = diff
+                .as_ref()
+                .map(|item| item.counts.changes() > 0)
+                .unwrap_or(false);
+            entries.push(StructureEntry {
+                index,
+                requested_name: requested.clone(),
+                source_table: source_ref_json,
+                target_table: target_ref_json,
+                source_label,
+                target_label,
+                target_connection_id: target_conn.clone(),
+                error,
+                selected,
+                executed: false,
+                elapsed_ms: entry_started.elapsed().as_millis() as u64,
+                diff,
+            });
+            let _ = emitter.event(
+                "datasync/progress",
+                json!({
+                    "kind": "struct-compare",
+                    "batchId": batch_id,
+                    "done": index + 1,
+                    "total": total,
+                    "table": requested,
+                }),
+            );
+        }
+
+        let mut summary_counts = structure::StructCounts::default();
+        let mut compared = 0usize;
+        let mut failed_tables = 0usize;
+        let mut changed_tables = 0usize;
+        let entry_json: Vec<Json> = entries.iter().map(structure_entry_json).collect();
+        for entry in &entries {
+            match &entry.diff {
+                Some(diff) => {
+                    compared += 1;
+                    if diff.counts.changes() > 0 {
+                        changed_tables += 1;
+                    }
+                    summary_counts.create += diff.counts.create;
+                    summary_counts.drop += diff.counts.drop;
+                    summary_counts.modify += diff.counts.modify;
+                    summary_counts.same += diff.counts.same;
+                }
+                None => failed_tables += 1,
+            }
+        }
+        let batch = Arc::new(Mutex::new(StructureBatch { entries }));
+        {
+            let mut store = self
+                .structure_batches
+                .lock()
+                .map_err(|_| failed("Structure batch store is poisoned"))?;
+            store.insert(batch_id.clone(), batch);
+        }
+        Ok(json!({
+            "batchId": batch_id,
+            "entries": entry_json,
+            "summary": {
+                "tables": total,
+                "compared": compared,
+                "failed": failed_tables,
+                "changedTables": changed_tables,
+                "counts": summary_counts.to_json(),
+                "elapsedMs": started.elapsed().as_millis() as u64,
+            },
+        }))
+    }
+
+    fn handle_structure_select(&self, params: &Json) -> Result<Json, PluginError> {
+        let batch_id = required_str(params, "batchId")?;
+        let index = params
+            .get("index")
+            .and_then(Json::as_u64)
+            .ok_or_else(|| bad_request("'index' is required"))? as usize;
+        let selected = params
+            .get("selected")
+            .and_then(Json::as_bool)
+            .unwrap_or(true);
+        let batch = self.structure_batch(&batch_id)?;
+        let mut guard = batch
+            .lock()
+            .map_err(|_| failed("Structure batch lock is poisoned"))?;
+        let entry = guard
+            .entries
+            .get_mut(index)
+            .ok_or_else(|| bad_request(format!("Unknown table entry: {index}")))?;
+        let can_select = entry
+            .diff
+            .as_ref()
+            .map(|diff| diff.counts.changes() > 0)
+            .unwrap_or(false)
+            && !entry.executed;
+        entry.selected = selected && can_select;
+        Ok(json!({ "index": index, "selected": entry.selected }))
+    }
+
+    fn handle_structure_preview(&self, params: &Json) -> Result<Json, PluginError> {
+        let batch_id = required_str(params, "batchId")?;
+        let batch = self.structure_batch(&batch_id)?;
+        let guard = batch
+            .lock()
+            .map_err(|_| failed("Structure batch lock is poisoned"))?;
+        let mut sections: Vec<Json> = Vec::new();
+        let mut combined = String::new();
+        let mut total_statements = 0usize;
+        let mut dialects: HashSet<String> = HashSet::new();
+        for entry in &guard.entries {
+            if !entry.selected {
+                continue;
+            }
+            let Some(diff) = entry.diff.as_ref() else { continue };
+            let statements: Vec<String> = diff
+                .statements
+                .iter()
+                .map(|statement| statement.sql.clone())
+                .collect();
+            if statements.is_empty() {
+                continue;
+            }
+            let count = statements.len();
+            let sql = statements.join("\n");
+            let label = entry
+                .target_label
+                .clone()
+                .or_else(|| entry.source_label.clone())
+                .unwrap_or_else(|| entry.requested_name.clone());
+            if !combined.is_empty() {
+                combined.push('\n');
+            }
+            combined.push_str(&format!("-- {label} ({count} statement(s))\n"));
+            combined.push_str(&sql);
+            total_statements += count;
+            dialects.insert(diff.dialect.as_str().to_string());
+            sections.push(json!({
+                "index": entry.index,
+                "sourceTable": entry.source_table.clone(),
+                "targetTable": entry.target_table.clone(),
+                "table": label,
+                "sourceLabel": entry.source_label.clone(),
+                "targetLabel": entry.target_label.clone(),
+                "dialect": diff.dialect.as_str(),
+                "statements": statements,
+                "sql": sql,
+                "totalStatements": count,
+                "executed": entry.executed,
+                "counts": diff.counts.to_json(),
+                "changes": diff.changes.iter().map(|change| change.to_json()).collect::<Vec<_>>(),
+            }));
+        }
+        let dialect = if dialects.len() == 1 {
+            Json::String(dialects.into_iter().next().unwrap_or_default())
+        } else if dialects.len() > 1 {
+            Json::String("mixed".to_string())
+        } else {
+            Json::Null
+        };
+        Ok(json!({
+            "batchId": batch_id,
+            "sections": sections,
+            "sql": combined,
+            "totalStatements": total_statements,
+            "dialect": dialect,
+        }))
+    }
+
+    fn handle_structure_execute(
+        &self,
+        params: &Json,
+        emitter: &PluginEmitter,
+    ) -> Result<Json, PluginError> {
+        struct WorkItem {
+            index: usize,
+            target_connection_id: String,
+            source_table: Option<Json>,
+            target_table: Option<Json>,
+            table: String,
+            dialect: Dialect,
+            statements: Vec<String>,
+        }
+        let batch_id = required_str(params, "batchId")?;
+        let continue_on_error = params
+            .get("continueOnError")
+            .and_then(Json::as_bool)
+            .unwrap_or(false);
+        let batch = self.structure_batch(&batch_id)?;
+        let started = Instant::now();
+        let mut work: Vec<WorkItem> = Vec::new();
+        let mut overall_total = 0usize;
+        {
+            let mut guard = batch
+                .lock()
+                .map_err(|_| failed("Structure batch lock is poisoned"))?;
+            for entry in guard.entries.iter_mut() {
+                if !entry.selected || entry.executed {
+                    continue;
+                }
+                let Some(diff) = entry.diff.as_ref() else { continue };
+                if diff.statements.is_empty() {
+                    continue;
+                }
+                let statements: Vec<String> = diff
+                    .statements
+                    .iter()
+                    .map(|statement| statement.sql.clone())
+                    .collect();
+                overall_total += statements.len();
+                entry.executed = true;
+                work.push(WorkItem {
+                    index: entry.index,
+                    target_connection_id: entry.target_connection_id.clone(),
+                    source_table: entry.source_table.clone(),
+                    target_table: entry.target_table.clone(),
+                    table: entry
+                        .target_label
+                        .clone()
+                        .or_else(|| entry.source_label.clone())
+                        .unwrap_or_else(|| entry.requested_name.clone()),
+                    dialect: diff.dialect,
+                    statements,
+                });
+            }
+        }
+        if overall_total == 0 {
+            return Ok(json!({
+                "success": true,
+                "total": 0,
+                "executed": 0,
+                "failed": 0,
+                "rolledBack": false,
+                "continueOnError": continue_on_error,
+                "elapsedMs": 0,
+                "tables": [],
+            }));
+        }
+        let mut reports: Vec<Json> = Vec::new();
+        let mut executed_total = 0usize;
+        let mut failed_total = 0usize;
+        let mut rolled_back_any = false;
+        let mut all_success = true;
+        let mut done_before = 0usize;
+        for item in &work {
+            let table_total = item.statements.len();
+            let table_started = Instant::now();
+            let session = match self.require_session(&item.target_connection_id) {
+                Ok(session) => session,
+                Err(error) => {
+                    all_success = false;
+                    failed_total += table_total;
+                    reports.push(json!({
+                        "index": item.index,
+                        "sourceTable": item.source_table.clone(),
+                        "targetTable": item.target_table.clone(),
+                        "table": item.table,
+                        "dialect": item.dialect.as_str(),
+                        "success": false,
+                        "total": table_total,
+                        "executed": 0,
+                        "failed": table_total,
+                        "rolledBack": false,
+                        "elapsedMs": table_started.elapsed().as_millis() as u64,
+                        "errors": [],
+                        "errorsTruncated": false,
+                        "error": error.message,
+                    }));
+                    done_before += table_total;
+                    continue;
+                }
+            };
+            let last_reported = StdCell::new(0usize);
+            let event_batch = batch_id.clone();
+            let event_table = item.table.clone();
+            let event_index = item.index;
+            let overall_cap = overall_total;
+            let progress = |done: usize, total: usize| {
+                if done == total || done - last_reported.get() >= 25 {
+                    last_reported.set(done);
+                    let _ = emitter.event(
+                        "datasync/progress",
+                        json!({
+                            "kind": "struct-execute",
+                            "batchId": event_batch,
+                            "index": event_index,
+                            "table": event_table,
+                            "done": done,
+                            "total": total,
+                            "overallDone": done_before + done,
+                            "overallTotal": overall_cap,
+                        }),
+                    );
+                }
+            };
+            match session.execute_statements(&item.statements, continue_on_error, &progress) {
+                Ok(outcome) => {
+                    if outcome.failed > 0 {
+                        all_success = false;
+                    }
+                    if outcome.rolled_back && item.dialect != Dialect::MySql {
+                        rolled_back_any = true;
+                    }
+                    executed_total += outcome.executed;
+                    failed_total += outcome.failed;
+                    let errors: Vec<Json> = outcome
+                        .errors
+                        .iter()
+                        .take(MAX_REPORTED_ERRORS)
+                        .map(|error| {
+                            let sql: String = item
+                                .statements
+                                .get(error.index)
+                                .map(|statement| statement.chars().take(4000).collect())
+                                .unwrap_or_default();
+                            json!({ "index": error.index, "message": error.message, "sql": sql })
+                        })
+                        .collect();
+                    reports.push(json!({
+                        "index": item.index,
+                        "sourceTable": item.source_table.clone(),
+                        "targetTable": item.target_table.clone(),
+                        "table": item.table,
+                        "dialect": item.dialect.as_str(),
+                        "transactional": item.dialect != Dialect::MySql,
+                        "success": outcome.failed == 0,
+                        "total": table_total,
+                        "executed": outcome.executed,
+                        "failed": outcome.failed,
+                        "rolledBack": outcome.rolled_back && item.dialect != Dialect::MySql,
+                        "elapsedMs": table_started.elapsed().as_millis() as u64,
+                        "errors": errors,
+                        "errorsTruncated": outcome.failed > MAX_REPORTED_ERRORS,
+                    }));
+                }
+                Err(error) => {
+                    all_success = false;
+                    if item.dialect != Dialect::MySql {
+                        rolled_back_any = true;
+                    }
+                    failed_total += table_total;
+                    reports.push(json!({
+                        "index": item.index,
+                        "sourceTable": item.source_table.clone(),
+                        "targetTable": item.target_table.clone(),
+                        "table": item.table,
+                        "dialect": item.dialect.as_str(),
+                        "transactional": item.dialect != Dialect::MySql,
+                        "success": false,
+                        "total": table_total,
+                        "executed": 0,
+                        "failed": table_total,
+                        "rolledBack": item.dialect != Dialect::MySql,
+                        "elapsedMs": table_started.elapsed().as_millis() as u64,
+                        "errors": [],
+                        "errorsTruncated": false,
+                        "error": error,
+                    }));
+                }
+            }
+            done_before += table_total;
+        }
+        Ok(json!({
+            "success": all_success,
+            "total": overall_total,
+            "executed": executed_total,
+            "failed": failed_total,
+            "rolledBack": rolled_back_any,
+            "continueOnError": continue_on_error,
+            "elapsedMs": started.elapsed().as_millis() as u64,
+            "tables": reports,
+        }))
+    }
+
+    fn handle_structure_discard(&self, params: &Json) -> Result<Json, PluginError> {
+        let batch_id = required_str(params, "batchId")?;
+        let mut store = self
+            .structure_batches
+            .lock()
+            .map_err(|_| failed("Structure batch store is poisoned"))?;
+        store.remove(&batch_id);
+        Ok(json!({ "discarded": true }))
+    }
+
     fn handle_discard(&self, params: &Json) -> Result<Json, PluginError> {
         let diff_id = required_str(params, "diffId")?;
         let mut store = self.diffs.lock().map_err(|_| failed("Diff store is poisoned"))?;
@@ -1330,6 +1995,12 @@ impl PluginHandler for Plugin {
             "sync/execute_batch" => self.handle_execute_batch(&params, emitter),
             "sync/discard" => self.handle_discard(&params),
             "sync/discard_batch" => self.handle_discard_batch(&params),
+            "sync/connection_info" => self.handle_connection_info(&params),
+            "structure/compare" => self.handle_structure_compare(&params, emitter),
+            "structure/select" => self.handle_structure_select(&params),
+            "structure/preview" => self.handle_structure_preview(&params),
+            "structure/execute" => self.handle_structure_execute(&params, emitter),
+            "structure/discard" => self.handle_structure_discard(&params),
             _ => Err(PluginError::method_not_found(method)),
         }
     }
